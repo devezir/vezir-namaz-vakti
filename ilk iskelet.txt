@@ -1,0 +1,28 @@
+uygulama için isim önerisi de lazım
+
+sıfır kütüphane
+android 2.2 --- 17 uyumlu
+namaz vakti programı
+uygulama da  konum izni olacak fakat tam konum istemeyecek sonuçta navigasyon yapmıyom
+
+konuma göre namaz vakitleri hesaplnacak fakat bu hesap yöntemi nasıl olacak seçenekler nelerdir? mezheplere göre fark ediyor mu ?
+
+bir de konuma göre il seçilecek ve türkiye diyanetten namaz vakitlerini çekecek
+
+diyanetten vakitler çekilirken çekilebilecek maksimum zaman çekilecek
+
+kullanıcı uygulama da namaz vakitlerini görürken,
+hem matematiksel hesaplanan vakit
+diyanetten çekilen vakit
+
+bu iki seçenekten birini ve ya ikisini bir den görebilecek. ikisini görmesindeki amaç iki vakit arasındaki farkı görmektir.
+
+uygulama sağlığı ya da benzeri diye bir bölüm olsun. buradan pil kısıtlmaasını kaldırma ve benzeri öneriler varsa bunları yapacağı bir yer. ve neden yapması gerektiğini açıklamalı anlatan bir yer
+
+sabah öğle ikindi akşam yatsı ya ek olarak ne olabilir
+
+endüstri standardında bir mimari kurma planı
+analiz plan seçenekler icraat yapma
+
+kıble bulma programı da yapcam ama o ayrı bir paket olacak bununla karışmasın
+ayet hadis kuran vs eklentiler düşünmüyorum boyut artmasın diye

@@ -1,0 +1,192 @@
+package com.vezir.namazvakti.ui.health;
+
+import android.Manifest;
+import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import com.vezir.namazvakti.data.PrayerRepositoryImpl;
+import com.vezir.namazvakti.data.local.AppPrefs;
+import com.vezir.namazvakti.data.local.PrayerDbHelper;
+import com.vezir.namazvakti.data.location.CoarseLocationProvider;
+import com.vezir.namazvakti.data.remote.DiyanetHttpClient;
+import com.vezir.namazvakti.data.remote.DiyanetJsonParser;
+import com.vezir.namazvakti.domain.calc.AstronomicalCalculator;
+import com.vezir.namazvakti.domain.model.HealthStatus;
+import com.vezir.namazvakti.platform.compat.AlarmCompat;
+import com.vezir.namazvakti.platform.compat.BatteryCompat;
+import com.vezir.namazvakti.platform.compat.NotificationCompat;
+import com.vezir.namazvakti.platform.health.HealthChecker;
+
+/**
+ * Uygulama Sagligi ekrani: Pil, alarm, bildirim, konum ve cevrimdisi veri kontrolleri.
+ * Her madde icin "Neden gerekli?" aciklamasi sunar.
+ */
+public class HealthActivity extends Activity {
+
+    private HealthChecker checker;
+    private LinearLayout container;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setTitle("Uygulama Sagligi");
+
+        AppPrefs prefs = new AppPrefs(this);
+        CoarseLocationProvider loc = new CoarseLocationProvider(this);
+        PrayerRepositoryImpl repo = new PrayerRepositoryImpl(
+                new AstronomicalCalculator(),
+                new PrayerDbHelper(this),
+                new DiyanetHttpClient(new DiyanetJsonParser()),
+                prefs
+        );
+        checker = new HealthChecker(this, loc, repo);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(Color.parseColor("#F5F6F8"));
+        container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(32, 32, 32, 32);
+        scroll.addView(container);
+        setContentView(scroll);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        renderHealth();
+    }
+
+    private void renderHealth() {
+        container.removeAllViews();
+        HealthStatus s = checker.check();
+
+        addCard(
+                "1. Pil Optimizasyonu (Arka Plan Kisitlamasi)",
+                s.isBatteryOptimizationIgnored(),
+                "Android sistemi pil tasarrufu icin uygulamalari uyutabilir (Doze Mode). "
+                        + "Kisitlama kaldirilmazsa vakit bildirimleri 10-15 dakika gecikebilir veya hic calmayabilir.",
+                s.isBatteryOptimizationIgnored() ? null : "Kisitlamayi Kaldir",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        BatteryCompat.requestIgnoreBatteryOptimizations(HealthActivity.this);
+                    }
+                }
+        );
+
+        addCard(
+                "2. Tam Zamanli Alarm Izni",
+                s.isExactAlarmAllowed(),
+                "Namaz vakti girdigi anda saniyesi saniyesine uyari verebilmek icin "
+                        + "sistemin tam zamanli alarm iznine ihtiyac vardir.",
+                s.isExactAlarmAllowed() ? null : "Alarm Iznini Ac",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        AlarmCompat.openExactAlarmSettings(HealthActivity.this);
+                    }
+                }
+        );
+
+        addCard(
+                "3. Bildirim Izni",
+                s.isNotificationsAllowed(),
+                "Vakit geldiginde ekranda uyari gosterebilmek icin bildirim izni acik olmalidir.",
+                s.isNotificationsAllowed() ? null : "Bildirim Ayarina Git",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        NotificationCompat.openNotificationSettings(HealthActivity.this);
+                    }
+                }
+        );
+
+        addCard(
+                "4. Yaklasik Konum Izni",
+                s.isCoarseLocationGranted(),
+                "Bulundugunuz bolgeye gore matematiksel vakit hesaplamak icin yalnizca kaba konum kullanilir. "
+                        + "GPS (tam konum) istenmez; izin vermezseniz Ayarlar'dan manuel sehir secebilirsiniz.",
+                s.isCoarseLocationGranted() ? null : "Konum Izni Ver",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (Build.VERSION.SDK_INT >= 23) {
+                            requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, 201);
+                        }
+                    }
+                }
+        );
+
+        addCard(
+                "5. Cevrimdisi Diyanet Verisi (" + s.getCachedDiyanetDays() + " gun hazir)",
+                s.getCachedDiyanetDays() > 0,
+                "Cekilen Diyanet vakitleri cihazda saklanir. Internetiniz kesilse bile kayitli gunler boyunca "
+                        + "Diyanet vakitlerini ve karsilastirma farkini gorebilirsiniz.",
+                null,
+                null
+        );
+
+        if (s.isLegacyTlsUnsupported()) {
+            addCard(
+                    "6. Eski Android Surumu (TLS 1.2 Uyarisi)",
+                    false,
+                    "Cihazinizin Android surumu modern guvenlik protokolunu (TLS 1.2+) desteklemedigi icin "
+                            + "Diyanet sunucusuna baglanilamiyor. Matematiksel hesaplama tamamen cevrimdisi calismaya devam eder.",
+                    null,
+                    null
+            );
+        }
+
+        addCard(
+                "Cihaziniza Ozel Pil Rehberi (" + s.getDeviceManufacturer() + ")",
+                true,
+                BatteryCompat.getManufacturerAdvice(s.getDeviceManufacturer()),
+                null,
+                null
+        );
+    }
+
+    private void addCard(String title, boolean ok, String why,
+                         String actionLabel, View.OnClickListener action) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundColor(Color.WHITE);
+        card.setPadding(24, 24, 24, 24);
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        lp.setMargins(0, 0, 0, 20);
+        card.setLayoutParams(lp);
+
+        TextView titleView = new TextView(this);
+        titleView.setText((ok ? "[UYGUN] " : "[DIKKAT] ") + title);
+        titleView.setTypeface(null, Typeface.BOLD);
+        titleView.setTextSize(15);
+        titleView.setTextColor(ok ? Color.parseColor("#1B5E20") : Color.parseColor("#B71C1C"));
+        card.addView(titleView);
+
+        TextView whyView = new TextView(this);
+        whyView.setText("Neden gerekli? " + why);
+        whyView.setTextSize(13);
+        whyView.setPadding(0, 8, 0, 12);
+        card.addView(whyView);
+
+        if (actionLabel != null && action != null) {
+            Button btn = new Button(this);
+            btn.setText(actionLabel);
+            btn.setOnClickListener(action);
+            card.addView(btn);
+        }
+
+        container.addView(card);
+    }
+}
