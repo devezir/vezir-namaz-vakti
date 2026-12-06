@@ -6,6 +6,7 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import com.vezir.namazvakti.domain.model.PrayerTimes;
+import java.util.Calendar;
 import java.util.List;
 
 /**
@@ -50,8 +51,15 @@ public class PrayerDbHelper extends SQLiteOpenHelper {
             return;
         }
         SQLiteDatabase db = getWritableDatabase();
+        Calendar now = Calendar.getInstance();
+        String todayKey = formatDateKey(
+                now.get(Calendar.YEAR),
+                now.get(Calendar.MONTH) + 1,
+                now.get(Calendar.DAY_OF_MONTH)
+        );
         db.beginTransaction();
         try {
+            db.delete(TABLE_DIYANET, "date_key < ?", new String[]{todayKey});
             for (PrayerTimes pt : list) {
                 ContentValues cv = new ContentValues();
                 cv.put("district_id", districtId);

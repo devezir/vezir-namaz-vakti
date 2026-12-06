@@ -138,6 +138,26 @@ public final class WidgetUpdater {
         String dateStr = (day < 10 ? "0" : "") + day + "." + (month < 10 ? "0" : "") + month + "." + year;
         String srcStr = PrayerSourceResolver.isUsingDiyanet(cmp, mode, primary) ? "Diyanet" : "Matematik";
 
+        AppPrefs.WidgetTheme widgetTheme = prefs.getWidgetTheme();
+        int bgRes = R.drawable.widget_bg;
+        int primaryColor = Color.parseColor("#111827");
+        int secondaryColor = Color.parseColor("#64748B");
+        int accentColor = Color.parseColor("#0F4C81");
+        int locColor = Color.parseColor("#0F3D3E");
+        if (widgetTheme == AppPrefs.WidgetTheme.DARK) {
+            bgRes = R.drawable.widget_bg_dark;
+            primaryColor = Color.parseColor("#F1F5F9");
+            secondaryColor = Color.parseColor("#94A3B8");
+            accentColor = Color.parseColor("#93C5FD");
+            locColor = Color.parseColor("#F4D06F");
+        } else if (widgetTheme == AppPrefs.WidgetTheme.TRANSPARENT) {
+            bgRes = R.drawable.widget_bg_transparent;
+            primaryColor = Color.WHITE;
+            secondaryColor = Color.parseColor("#CBD5E1");
+            accentColor = Color.parseColor("#F4D06F");
+            locColor = Color.parseColor("#F4D06F");
+        }
+
         Intent openIntent = new Intent(context, MainActivity.class);
         int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= 23) {
@@ -147,11 +167,17 @@ public final class WidgetUpdater {
 
         for (int appWidgetId : appWidgetIds) {
             RemoteViews rv = new RemoteViews(context.getPackageName(), layoutResId);
+            rv.setInt(R.id.widget_root, "setBackgroundResource", bgRes);
             rv.setOnClickPendingIntent(R.id.widget_root, openPi);
             rv.setTextViewText(R.id.widget_location, locStr);
+            rv.setTextColor(R.id.widget_location, locColor);
             rv.setTextViewText(R.id.widget_next_label, nextLabel);
+            rv.setTextColor(R.id.widget_next_label, accentColor);
+            rv.setTextColor(R.id.widget_chrono, accentColor);
+            rv.setTextColor(R.id.widget_countdown_fallback, accentColor);
             if (hasSubtitle) {
                 rv.setTextViewText(R.id.widget_subtitle, dateStr + " • " + srcStr);
+                rv.setTextColor(R.id.widget_subtitle, secondaryColor);
             }
 
             if (Build.VERSION.SDK_INT >= 24) {
@@ -171,8 +197,8 @@ public final class WidgetUpdater {
             for (int i = 0; i < ORDER.length; i++) {
                 rv.setTextViewText(VALUE_IDS[i], PrayerTimes.formatMinutes(active.getTime(ORDER[i])));
                 boolean isNext = (i == nextIdx);
-                rv.setTextColor(LABEL_IDS[i], isNext ? Color.parseColor("#0F4C81") : Color.parseColor("#64748B"));
-                rv.setTextColor(VALUE_IDS[i], isNext ? Color.parseColor("#0F4C81") : Color.parseColor("#111827"));
+                rv.setTextColor(LABEL_IDS[i], isNext ? accentColor : secondaryColor);
+                rv.setTextColor(VALUE_IDS[i], isNext ? accentColor : primaryColor);
             }
 
             mgr.updateAppWidget(appWidgetId, rv);

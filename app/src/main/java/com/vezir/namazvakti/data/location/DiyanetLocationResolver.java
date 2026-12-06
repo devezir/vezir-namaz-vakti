@@ -64,6 +64,10 @@ public class DiyanetLocationResolver {
     }
 
     public String findDiyanetDistrictId(String cityName, String districtName) {
+        String offline = DistrictCatalog.findDistrictIdOffline(context, cityName, districtName);
+        if (offline != null && !offline.isEmpty()) {
+            return offline;
+        }
         try {
             String citiesJson = fetchString(CITIES_URL);
             JSONArray cities = new JSONArray(citiesJson);

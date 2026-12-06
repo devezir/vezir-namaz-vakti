@@ -23,9 +23,12 @@ import com.vezir.namazvakti.domain.model.PrayerComparison;
 import com.vezir.namazvakti.domain.model.PrayerTimes;
 import com.vezir.namazvakti.platform.compat.AlarmCompat;
 import com.vezir.namazvakti.platform.widget.WidgetUpdater;
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.TimeZone;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /**
  * Cihaz yeniden baslatildiginda, saat dilimi degistiginde veya kurallar guncellendiginde
@@ -81,7 +84,7 @@ public class BootCompletedReceiver extends BroadcastReceiver {
 
         long nowMillis = System.currentTimeMillis();
         long earliestMillis = Long.MAX_VALUE;
-        NotificationRule earliestRule = null;
+        List<NotificationRule> batchRules = new ArrayList<NotificationRule>();
         String earliestTimeStr = "";
 
         Calendar baseDay = Calendar.getInstance();
@@ -119,27 +122,48 @@ public class BootCompletedReceiver extends BroadcastReceiver {
                 triggerCal.add(Calendar.MINUTE, triggerMin);
                 long triggerMillis = triggerCal.getTimeInMillis();
 
-                if (triggerMillis > nowMillis + 1000L && triggerMillis < earliestMillis) {
+                if (triggerMillis <= nowMillis + 1000L) {
+                    continue;
+                }
+                if (triggerMillis < earliestMillis - 30000L) {
                     earliestMillis = triggerMillis;
-                    earliestRule = r;
+                    batchRules.clear();
+                    batchRules.add(r);
                     int h = triggerCal.get(Calendar.HOUR_OF_DAY);
                     int m = triggerCal.get(Calendar.MINUTE);
                     earliestTimeStr = (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+                } else if (Math.abs(triggerMillis - earliestMillis) <= 30000L) {
+                    batchRules.add(r);
                 }
             }
-            if (earliestRule != null) {
+            if (!batchRules.isEmpty()) {
                 break;
             }
         }
 
-        if (earliestRule != null) {
+        if (!batchRules.isEmpty()) {
+            NotificationRule first = batchRules.get(0);
+            JSONArray batchJson = new JSONArray();
+            try {
+                for (NotificationRule r : batchRules) {
+                    JSONObject o = new JSONObject();
+                    o.put("name", r.getTarget().label);
+                    o.put("detail", r.formatSummary() + " (" + earliestTimeStr + ")");
+                    o.put("alertType", r.getAlertType().name());
+                    o.put("id", 3000 + Math.abs(r.getId().hashCode() % 5000));
+                    batchJson.put(o);
+                }
+            } catch (Exception ignored) {
+            }
+
             Intent alarmIntent = new Intent(app, AlarmReceiver.class);
-            alarmIntent.putExtra(AlarmReceiver.EXTRA_PRAYER_NAME, earliestRule.getTarget().label);
+            alarmIntent.putExtra(AlarmReceiver.EXTRA_PRAYER_NAME, first.getTarget().label);
             alarmIntent.putExtra(AlarmReceiver.EXTRA_PRAYER_TIME,
-                    earliestRule.formatSummary() + " (" + earliestTimeStr + ")");
-            alarmIntent.putExtra(AlarmReceiver.EXTRA_ALERT_TYPE, earliestRule.getAlertType().name());
+                    first.formatSummary() + " (" + earliestTimeStr + ")");
+            alarmIntent.putExtra(AlarmReceiver.EXTRA_ALERT_TYPE, first.getAlertType().name());
             alarmIntent.putExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID,
-                    3000 + Math.abs(earliestRule.getId().hashCode() % 5000));
+                    3000 + Math.abs(first.getId().hashCode() % 5000));
+            alarmIntent.putExtra(AlarmReceiver.EXTRA_BATCH_RULES, batchJson.toString());
             alarmIntent.putExtra(AlarmReceiver.EXTRA_IS_SNOOZE, false);
 
             PendingIntent pi = buildRulePendingIntent(app, alarmIntent);

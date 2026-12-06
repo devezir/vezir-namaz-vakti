@@ -8,25 +8,29 @@ import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 import com.vezir.namazvakti.BuildConfig;
 import com.vezir.namazvakti.data.local.AppPrefs;
+import com.vezir.namazvakti.data.location.DistrictCatalog;
 import com.vezir.namazvakti.data.location.TurkishCities;
-import com.vezir.namazvakti.domain.model.LocationCoord;
 import com.vezir.namazvakti.domain.model.PrimarySource;
 import com.vezir.namazvakti.domain.model.ViewMode;
 import com.vezir.namazvakti.platform.update.UpdateChecker;
 import com.vezir.namazvakti.platform.widget.WidgetUpdater;
+import com.vezir.namazvakti.ui.common.ThemeHelper;
 import com.vezir.namazvakti.ui.common.UiInsetsHelper;
+import java.util.List;
 
 /**
  * Ayarlar ekranı: Görünüm modu, Ek vakitler (Evet/Hayır) ve manuel il/ilçe seçimi.
@@ -41,8 +45,9 @@ public class SettingsActivity extends Activity {
         setTitle("Ayarlar");
         prefs = new AppPrefs(this);
 
+        ThemeHelper.Palette pal = ThemeHelper.getPalette(this);
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.parseColor("#F5F6F8"));
+        scroll.setBackgroundColor(pal.pageBg);
         UiInsetsHelper.applySystemBarInsets(scroll);
 
         LinearLayout root = new LinearLayout(this);
@@ -197,32 +202,133 @@ public class SettingsActivity extends Activity {
         root.addView(locModeGroup);
 
         TextView locTitle = new TextView(this);
-        locTitle.setText("Manuel İl / İlçe & Diyanet İlçe Kodu");
+        locTitle.setText("Manuel İl / İlçe Seçimi (Çevrimdışı)");
         locTitle.setTextSize(16);
         locTitle.setTypeface(null, Typeface.BOLD);
         locTitle.setPadding(0, 16, 0, 8);
         root.addView(locTitle);
 
-        LocationCoord saved = prefs.getSavedLocation(3.0);
+        final List<DistrictCatalog.CityEntry> cities = DistrictCatalog.getCities(this);
+        String currentDistrictId = prefs.getSelectedDistrictId();
+        int initialCityIdx = 0;
+        int initialDistIdx = 0;
+        for (int i = 0; i < cities.size(); i++) {
+            List<DistrictCatalog.DistrictEntry> dList = cities.get(i).districts;
+            for (int j = 0; j < dList.size(); j++) {
+                if (dList.get(j).id.equals(currentDistrictId)) {
+                    initialCityIdx = i;
+                    initialDistIdx = j;
+                    break;
+                }
+            }
+        }
 
         addFieldLabel(root, "İl");
-        final EditText cityEdit = new EditText(this);
-        cityEdit.setHint("Örn: İstanbul");
-        cityEdit.setText(saved.getCityName());
-        root.addView(cityEdit);
+        final Spinner citySpinner = new Spinner(this);
+        ArrayAdapter<DistrictCatalog.CityEntry> cityAdapter = new ArrayAdapter<DistrictCatalog.CityEntry>(
+                this, android.R.layout.simple_spinner_item, cities
+        );
+        cityAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        citySpinner.setAdapter(cityAdapter);
+        if (!cities.isEmpty()) {
+            citySpinner.setSelection(initialCityIdx);
+        }
+        root.addView(citySpinner);
 
         addFieldLabel(root, "İlçe");
-        final EditText districtEdit = new EditText(this);
-        districtEdit.setHint("Örn: Fatih");
-        districtEdit.setText(saved.getDistrictName());
-        root.addView(districtEdit);
+        final Spinner districtSpinner = new Spinner(this);
+        root.addView(districtSpinner);
 
-        addFieldLabel(root, "Diyanet İlçe Kodu (Örn: İstanbul/Merkez = 9541)");
-        final EditText districtIdEdit = new EditText(this);
-        districtIdEdit.setHint("Örn: 9541");
-        districtIdEdit.setInputType(InputType.TYPE_CLASS_NUMBER);
-        districtIdEdit.setText(prefs.getSelectedDistrictId());
-        root.addView(districtIdEdit);
+        final TextView selectedCodeLabel = new TextView(this);
+        selectedCodeLabel.setTextSize(12);
+        selectedCodeLabel.setTextColor(pal.textSecondary);
+        selectedCodeLabel.setPadding(0, 6, 0, 12);
+        root.addView(selectedCodeLabel);
+
+        final int initDistSelection = initialDistIdx;
+        final boolean[] firstCityBind = {true};
+        citySpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (position < 0 || position >= cities.size()) {
+                    return;
+                }
+                List<DistrictCatalog.DistrictEntry> dList = cities.get(position).districts;
+                ArrayAdapter<DistrictCatalog.DistrictEntry> distAdapter = new ArrayAdapter<DistrictCatalog.DistrictEntry>(
+                        SettingsActivity.this, android.R.layout.simple_spinner_item, dList
+                );
+                distAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+                districtSpinner.setAdapter(distAdapter);
+                if (firstCityBind[0]) {
+                    firstCityBind[0] = false;
+                    if (initDistSelection >= 0 && initDistSelection < dList.size()) {
+                        districtSpinner.setSelection(initDistSelection);
+                    }
+                }
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
+
+        districtSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                Object item = districtSpinner.getSelectedItem();
+                if (item instanceof DistrictCatalog.DistrictEntry) {
+                    selectedCodeLabel.setText("Seçili Diyanet İlçe Kodu: " + ((DistrictCatalog.DistrictEntry) item).id);
+                }
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
+
+        TextView themeTitle = new TextView(this);
+        themeTitle.setText("Uygulama Teması");
+        themeTitle.setTextSize(16);
+        themeTitle.setTypeface(null, Typeface.BOLD);
+        themeTitle.setPadding(0, 12, 0, 6);
+        root.addView(themeTitle);
+
+        final RadioGroup themeGroup = new RadioGroup(this);
+        final AppPrefs.ThemeMode[] themeModes = AppPrefs.ThemeMode.values();
+        final RadioButton[] themeButtons = new RadioButton[themeModes.length];
+        AppPrefs.ThemeMode currentTheme = prefs.getThemeMode();
+        for (int i = 0; i < themeModes.length; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setText(themeModes[i].label);
+            themeButtons[i] = rb;
+            themeGroup.addView(rb);
+            if (themeModes[i] == currentTheme) {
+                rb.setChecked(true);
+            }
+        }
+        root.addView(themeGroup);
+
+        TextView widgetThemeTitle = new TextView(this);
+        widgetThemeTitle.setText("Ana Ekran Aracı (Widget) Arka Planı");
+        widgetThemeTitle.setTextSize(16);
+        widgetThemeTitle.setTypeface(null, Typeface.BOLD);
+        widgetThemeTitle.setPadding(0, 12, 0, 6);
+        root.addView(widgetThemeTitle);
+
+        final RadioGroup widgetThemeGroup = new RadioGroup(this);
+        final AppPrefs.WidgetTheme[] widgetThemes = AppPrefs.WidgetTheme.values();
+        final RadioButton[] widgetThemeButtons = new RadioButton[widgetThemes.length];
+        AppPrefs.WidgetTheme currentWidgetTheme = prefs.getWidgetTheme();
+        for (int i = 0; i < widgetThemes.length; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setText(widgetThemes[i].label);
+            widgetThemeButtons[i] = rb;
+            widgetThemeGroup.addView(rb);
+            if (widgetThemes[i] == currentWidgetTheme) {
+                rb.setChecked(true);
+            }
+        }
+        root.addView(widgetThemeGroup);
 
         Button saveBtn = new Button(this);
         saveBtn.setText("Kaydet");
@@ -256,10 +362,33 @@ public class SettingsActivity extends Activity {
                 boolean autoLoc = rbLocAuto.isChecked();
                 prefs.setAutoLocation(autoLoc);
 
-                String city = cityEdit.getText().toString().trim();
-                String district = districtEdit.getText().toString().trim();
-                String districtId = districtIdEdit.getText().toString().trim();
+                String city = prefs.getSavedLocation(3.0).getCityName();
+                String district = prefs.getSavedLocation(3.0).getDistrictName();
+                String districtId = prefs.getSelectedDistrictId();
+                Object selCity = citySpinner.getSelectedItem();
+                Object selDist = districtSpinner.getSelectedItem();
+                if (selCity instanceof DistrictCatalog.CityEntry) {
+                    city = ((DistrictCatalog.CityEntry) selCity).name;
+                }
+                if (selDist instanceof DistrictCatalog.DistrictEntry) {
+                    DistrictCatalog.DistrictEntry dEntry = (DistrictCatalog.DistrictEntry) selDist;
+                    district = dEntry.name;
+                    districtId = dEntry.id;
+                }
                 prefs.setSelectedDistrict(districtId, city, district);
+
+                for (int i = 0; i < themeButtons.length; i++) {
+                    if (themeButtons[i].isChecked()) {
+                        prefs.setThemeMode(themeModes[i]);
+                        break;
+                    }
+                }
+                for (int i = 0; i < widgetThemeButtons.length; i++) {
+                    if (widgetThemeButtons[i].isChecked()) {
+                        prefs.setWidgetTheme(widgetThemes[i]);
+                        break;
+                    }
+                }
 
                 if (!autoLoc) {
                     TurkishCities.LatLon cityCoord = TurkishCities.findCoord(city);

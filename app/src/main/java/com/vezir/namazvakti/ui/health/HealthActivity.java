@@ -24,6 +24,7 @@ import com.vezir.namazvakti.platform.compat.AlarmCompat;
 import com.vezir.namazvakti.platform.compat.BatteryCompat;
 import com.vezir.namazvakti.platform.compat.NotificationCompat;
 import com.vezir.namazvakti.platform.health.HealthChecker;
+import com.vezir.namazvakti.ui.common.ThemeHelper;
 import com.vezir.namazvakti.ui.common.UiInsetsHelper;
 
 /**
@@ -40,6 +41,9 @@ public class HealthActivity extends Activity {
     private HealthChecker checker;
     private LinearLayout container;
 
+    private ScrollView scroll;
+    private ThemeHelper.Palette palette;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -55,8 +59,7 @@ public class HealthActivity extends Activity {
         );
         checker = new HealthChecker(this, loc, repo);
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.parseColor("#F5F6F8"));
+        scroll = new ScrollView(this);
         UiInsetsHelper.applySystemBarInsets(scroll);
         container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
@@ -68,6 +71,8 @@ public class HealthActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        palette = ThemeHelper.getPalette(this);
+        scroll.setBackgroundColor(palette.pageBg);
         renderHealth();
     }
 
@@ -270,7 +275,7 @@ public class HealthActivity extends Activity {
                                String actionLabel, View.OnClickListener action) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackgroundColor(Color.WHITE);
+        card.setBackgroundColor(palette.cardBg);
         card.setPadding(24, 24, 24, 24);
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -290,6 +295,7 @@ public class HealthActivity extends Activity {
         TextView whyView = new TextView(this);
         whyView.setText(bodyText);
         whyView.setTextSize(13);
+        whyView.setTextColor(palette.textSecondary);
         whyView.setPadding(0, 8, 0, 12);
         card.addView(whyView);
 

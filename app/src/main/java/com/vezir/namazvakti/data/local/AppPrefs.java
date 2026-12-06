@@ -19,6 +19,8 @@ public class AppPrefs {
     private static final String KEY_EXTRA_INLINE_PREFIX = "extra_inline_";
     private static final String KEY_NOTIF_ASKED = "notif_perm_asked";
     private static final String KEY_LAST_LOC_CHECK_MS = "last_loc_check_ms";
+    private static final String KEY_THEME_MODE = "theme_mode";
+    private static final String KEY_WIDGET_THEME = "widget_theme";
     private static final String KEY_DISTRICT_ID = "district_id";
     private static final String KEY_CITY_NAME = "city_name";
     private static final String KEY_DISTRICT_NAME = "district_name";
@@ -123,6 +125,56 @@ public class AppPrefs {
 
     public void setLastLocationCheckMs(long ts) {
         prefs.edit().putLong(KEY_LAST_LOC_CHECK_MS, ts).commit();
+    }
+
+    public enum ThemeMode {
+        SYSTEM("Sistem Teması"),
+        LIGHT("Açık Tema"),
+        DARK("Koyu Tema");
+
+        public final String label;
+
+        ThemeMode(String label) {
+            this.label = label;
+        }
+    }
+
+    public enum WidgetTheme {
+        LIGHT("Açık"),
+        DARK("Koyu"),
+        TRANSPARENT("Yarı Şeffaf");
+
+        public final String label;
+
+        WidgetTheme(String label) {
+            this.label = label;
+        }
+    }
+
+    public ThemeMode getThemeMode() {
+        String raw = prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.name());
+        try {
+            return ThemeMode.valueOf(raw);
+        } catch (IllegalArgumentException e) {
+            return ThemeMode.SYSTEM;
+        }
+    }
+
+    public void setThemeMode(ThemeMode mode) {
+        prefs.edit().putString(KEY_THEME_MODE, mode.name()).commit();
+    }
+
+    public WidgetTheme getWidgetTheme() {
+        String raw = prefs.getString(KEY_WIDGET_THEME, WidgetTheme.LIGHT.name());
+        try {
+            return WidgetTheme.valueOf(raw);
+        } catch (IllegalArgumentException e) {
+            return WidgetTheme.LIGHT;
+        }
+    }
+
+    public void setWidgetTheme(WidgetTheme theme) {
+        prefs.edit().putString(KEY_WIDGET_THEME, theme.name()).commit();
     }
 
     public String getSelectedDistrictId() {

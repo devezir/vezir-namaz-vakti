@@ -45,6 +45,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.schedule.MonthlyScheduleActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.alarm.AlarmRingActivity"
             android:excludeFromRecents="true"
             android:exported="false"

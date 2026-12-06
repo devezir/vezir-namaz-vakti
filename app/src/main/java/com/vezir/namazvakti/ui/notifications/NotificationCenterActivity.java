@@ -20,6 +20,7 @@ import android.widget.Toast;
 import com.vezir.namazvakti.data.local.NotificationRuleStore;
 import com.vezir.namazvakti.domain.model.NotificationRule;
 import com.vezir.namazvakti.platform.receiver.BootCompletedReceiver;
+import com.vezir.namazvakti.ui.common.ThemeHelper;
 import com.vezir.namazvakti.ui.common.UiInsetsHelper;
 import java.util.List;
 import java.util.UUID;
@@ -37,14 +38,18 @@ public class NotificationCenterActivity extends Activity {
     private boolean addFormOpen = false;
     private String editingRuleId = null;
 
+    private ScrollView scroll;
+    private ThemeHelper.Palette palette;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setTitle("Bildirim & Alarm Merkezi");
         store = new NotificationRuleStore(this);
+        palette = ThemeHelper.getPalette(this);
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.parseColor("#F5F6F8"));
+        scroll = new ScrollView(this);
+        scroll.setBackgroundColor(palette.pageBg);
         UiInsetsHelper.applySystemBarInsets(scroll);
 
         LinearLayout root = new LinearLayout(this);
@@ -130,8 +135,8 @@ public class NotificationCenterActivity extends Activity {
                     + "Varsayılan olarak hiçbir bildirim gönderilmez. Yukarıdan kendi kurallarınızı ekleyebilirsiniz "
                     + "(örn. İmsak'tan 15 dk, 10 dk, 5 dk önce ayrı ayrı alarm).");
             empty.setTextSize(14);
-            empty.setTextColor(Color.parseColor("#475569"));
-            empty.setBackgroundColor(Color.WHITE);
+            empty.setTextColor(palette.textSecondary);
+            empty.setBackgroundColor(palette.cardBg);
             empty.setPadding(24, 24, 24, 24);
             listContainer.addView(empty);
             return;
@@ -140,7 +145,7 @@ public class NotificationCenterActivity extends Activity {
         for (final NotificationRule rule : rules) {
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackgroundColor(Color.WHITE);
+            card.setBackgroundColor(palette.cardBg);
             card.setPadding(24, 20, 24, 20);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -153,13 +158,13 @@ public class NotificationCenterActivity extends Activity {
             title.setText(rule.formatSummary());
             title.setTextSize(15);
             title.setTypeface(null, Typeface.BOLD);
-            title.setTextColor(rule.isEnabled() ? Color.parseColor("#111827") : Color.parseColor("#94A3B8"));
+            title.setTextColor(rule.isEnabled() ? palette.textPrimary : palette.textSecondary);
             card.addView(title);
 
             TextView sub = new TextView(this);
             sub.setText("Günler: " + rule.getDayFilter().label);
             sub.setTextSize(13);
-            sub.setTextColor(Color.parseColor("#64748B"));
+            sub.setTextColor(palette.textSecondary);
             sub.setPadding(0, 4, 0, 10);
             card.addView(sub);
 
@@ -236,7 +241,7 @@ public class NotificationCenterActivity extends Activity {
 
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
-        form.setBackgroundColor(Color.parseColor("#F8FAFC"));
+        form.setBackgroundColor(palette.cardAltBg);
         form.setPadding(24, 20, 24, 20);
         LinearLayout.LayoutParams formLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -249,7 +254,7 @@ public class NotificationCenterActivity extends Activity {
         header.setText(isEdit ? "Kuralı Düzenle" : "Yeni Bildirim / Alarm Kuralı");
         header.setTextSize(15);
         header.setTypeface(null, Typeface.BOLD);
-        header.setTextColor(Color.parseColor("#0F4C81"));
+        header.setTextColor(palette.textAccent);
         header.setPadding(0, 0, 0, 8);
         form.addView(header);
 

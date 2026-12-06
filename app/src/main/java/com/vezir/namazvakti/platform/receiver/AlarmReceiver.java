@@ -8,6 +8,8 @@ import android.os.Build;
 import com.vezir.namazvakti.domain.model.NotificationRule;
 import com.vezir.namazvakti.platform.compat.NotificationCompat;
 import com.vezir.namazvakti.ui.alarm.AlarmRingActivity;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /**
  * Namaz vakti bildirim / alarm kurali tetiklendiginde calisan alici.
@@ -19,15 +21,52 @@ public class AlarmReceiver extends BroadcastReceiver {
     public static final String EXTRA_NOTIFICATION_ID = "notification_id";
     public static final String EXTRA_ALERT_TYPE = "alert_type";
     public static final String EXTRA_IS_SNOOZE = "is_snooze";
+    public static final String EXTRA_BATCH_RULES = "batch_rules";
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        String name = intent.getStringExtra(EXTRA_PRAYER_NAME);
-        String detail = intent.getStringExtra(EXTRA_PRAYER_TIME);
-        String alertRaw = intent.getStringExtra(EXTRA_ALERT_TYPE);
-        int id = intent.getIntExtra(EXTRA_NOTIFICATION_ID, 3001);
         boolean isSnooze = intent.getBooleanExtra(EXTRA_IS_SNOOZE, false);
+        String batchRaw = intent.getStringExtra(EXTRA_BATCH_RULES);
 
+        if (batchRaw != null && !batchRaw.isEmpty()) {
+            try {
+                JSONArray arr = new JSONArray(batchRaw);
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.getJSONObject(i);
+                    dispatchSingleAlert(
+                            context,
+                            o.optString("name", "Namaz Vakti"),
+                            o.optString("detail", ""),
+                            o.optString("alertType", "SOUND_NOTIFICATION"),
+                            o.optInt("id", 3001 + i)
+                    );
+                }
+            } catch (Exception e) {
+                dispatchSingleAlert(
+                        context,
+                        intent.getStringExtra(EXTRA_PRAYER_NAME),
+                        intent.getStringExtra(EXTRA_PRAYER_TIME),
+                        intent.getStringExtra(EXTRA_ALERT_TYPE),
+                        intent.getIntExtra(EXTRA_NOTIFICATION_ID, 3001)
+                );
+            }
+        } else {
+            dispatchSingleAlert(
+                    context,
+                    intent.getStringExtra(EXTRA_PRAYER_NAME),
+                    intent.getStringExtra(EXTRA_PRAYER_TIME),
+                    intent.getStringExtra(EXTRA_ALERT_TYPE),
+                    intent.getIntExtra(EXTRA_NOTIFICATION_ID, 3001)
+            );
+        }
+
+        if (!isSnooze) {
+            BootCompletedReceiver.scheduleNextPrayerAlarm(context);
+        }
+    }
+
+    private void dispatchSingleAlert(Context context, String name, String detail,
+                                     String alertRaw, int id) {
         if (name == null || name.isEmpty()) {
             name = "Namaz Vakti";
         }
@@ -60,10 +99,6 @@ public class AlarmReceiver extends BroadcastReceiver {
         } else {
             boolean silent = (alertType == NotificationRule.AlertType.SILENT_NOTIFICATION);
             NotificationCompat.showPrayerNotification(context, "Vezir Namaz Vakti • " + name, msg, id, silent, null);
-        }
-
-        if (!isSnooze) {
-            BootCompletedReceiver.scheduleNextPrayerAlarm(context);
         }
     }
 }

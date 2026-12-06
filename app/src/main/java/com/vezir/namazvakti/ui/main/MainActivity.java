@@ -34,9 +34,11 @@ import com.vezir.namazvakti.domain.model.PrimarySource;
 import com.vezir.namazvakti.domain.model.ViewMode;
 import com.vezir.namazvakti.platform.compat.AlarmCompat;
 import com.vezir.namazvakti.platform.receiver.BootCompletedReceiver;
+import com.vezir.namazvakti.ui.common.ThemeHelper;
 import com.vezir.namazvakti.ui.common.UiInsetsHelper;
 import com.vezir.namazvakti.ui.health.HealthActivity;
 import com.vezir.namazvakti.ui.notifications.NotificationCenterActivity;
+import com.vezir.namazvakti.ui.schedule.MonthlyScheduleActivity;
 import com.vezir.namazvakti.ui.settings.SettingsActivity;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -58,6 +60,8 @@ public class MainActivity extends Activity {
     private PrayerRepositoryImpl repository;
     private ExtraTimesCalculator extraCalculator;
 
+    private ScrollView rootScroll;
+    private ThemeHelper.Palette palette;
     private TextView headerText;
     private TextView countdownText;
     private TextView alarmWarningText;
@@ -69,6 +73,7 @@ public class MainActivity extends Activity {
     private PrayerComparison lastComparison;
     private ViewMode lastMode = ViewMode.COMPARISON;
     private PrimarySource lastPrimary = PrimarySource.DIYANET;
+    private int dayOffset = 0;
     private boolean autoLocationResolvedThisSession = false;
     private boolean autoDiyanetRefreshedThisSession = false;
 
@@ -102,6 +107,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        palette = ThemeHelper.getPalette(this);
+        if (rootScroll != null) {
+            rootScroll.setBackgroundColor(palette.pageBg);
+        }
         refreshTimes();
         autoRefreshDiyanetIfLow();
         BootCompletedReceiver.scheduleNextPrayerAlarm(this);
@@ -116,9 +125,10 @@ public class MainActivity extends Activity {
     }
 
     private void buildLayout() {
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.parseColor("#F5F6F8"));
-        UiInsetsHelper.applySystemBarInsets(scroll);
+        palette = ThemeHelper.getPalette(this);
+        rootScroll = new ScrollView(this);
+        rootScroll.setBackgroundColor(palette.pageBg);
+        UiInsetsHelper.applySystemBarInsets(rootScroll);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -127,15 +137,56 @@ public class MainActivity extends Activity {
         headerText = new TextView(this);
         headerText.setTextSize(17);
         headerText.setTypeface(null, Typeface.BOLD);
-        headerText.setTextColor(Color.parseColor("#1B263B"));
-        headerText.setPadding(0, 0, 0, 12);
+        headerText.setTextColor(palette.textPrimary);
+        headerText.setPadding(0, 0, 0, 10);
         root.addView(headerText);
+
+        LinearLayout navRow = new LinearLayout(this);
+        navRow.setOrientation(LinearLayout.HORIZONTAL);
+        navRow.setPadding(0, 0, 0, 12);
+
+        Button prevDayBtn = new Button(this);
+        prevDayBtn.setText("< Önceki");
+        prevDayBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        prevDayBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dayOffset--;
+                refreshTimes();
+            }
+        });
+        navRow.addView(prevDayBtn);
+
+        Button todayBtn = new Button(this);
+        todayBtn.setText("Bugün");
+        todayBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        todayBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dayOffset = 0;
+                refreshTimes();
+            }
+        });
+        navRow.addView(todayBtn);
+
+        Button nextDayBtn = new Button(this);
+        nextDayBtn.setText("Sonraki >");
+        nextDayBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        nextDayBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dayOffset++;
+                refreshTimes();
+            }
+        });
+        navRow.addView(nextDayBtn);
+        root.addView(navRow);
 
         countdownText = new TextView(this);
         countdownText.setTextSize(15);
         countdownText.setTypeface(null, Typeface.BOLD);
-        countdownText.setTextColor(Color.parseColor("#0F4C81"));
-        countdownText.setBackgroundColor(Color.parseColor("#E8F1FA"));
+        countdownText.setTextColor(palette.textAccent);
+        countdownText.setBackgroundColor(palette.countdownBg);
         countdownText.setPadding(24, 16, 24, 16);
         LinearLayout.LayoutParams cdLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -229,9 +280,19 @@ public class MainActivity extends Activity {
         });
         actions.addView(healthBtn);
 
+        Button scheduleBtn = new Button(this);
+        scheduleBtn.setText("Aylık İmsakiye (30 Gün)");
+        scheduleBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, MonthlyScheduleActivity.class));
+            }
+        });
+        actions.addView(scheduleBtn);
+
         root.addView(actions);
-        scroll.addView(root);
-        setContentView(scroll);
+        rootScroll.addView(root);
+        setContentView(rootScroll);
     }
 
     private void requestCoarseLocationIfNeeded() {
@@ -303,9 +364,11 @@ public class MainActivity extends Activity {
 
     private void refreshTimes() {
         Calendar now = Calendar.getInstance();
-        int year = now.get(Calendar.YEAR);
-        int month = now.get(Calendar.MONTH) + 1;
-        int day = now.get(Calendar.DAY_OF_MONTH);
+        Calendar targetDay = (Calendar) now.clone();
+        targetDay.add(Calendar.DAY_OF_MONTH, dayOffset);
+        int year = targetDay.get(Calendar.YEAR);
+        int month = targetDay.get(Calendar.MONTH) + 1;
+        int day = targetDay.get(Calendar.DAY_OF_MONTH);
 
         LocationCoord coord = resolveLocation();
         PrayerComparison cmp = repository.getPrayerTimes(
@@ -313,9 +376,15 @@ public class MainActivity extends Activity {
         );
         ViewMode mode = prefs.getViewMode();
         PrimarySource primary = prefs.getPrimarySource();
-        lastComparison = cmp;
+        if (dayOffset == 0) {
+            lastComparison = cmp;
+        }
         lastMode = mode;
         lastPrimary = primary;
+
+        headerText.setTextColor(palette.textPrimary);
+        countdownText.setTextColor(palette.textAccent);
+        countdownText.setBackgroundColor(palette.countdownBg);
 
         String dateStr = (day < 10 ? "0" : "") + day + "." + (month < 10 ? "0" : "") + month + "." + year;
         String locLabel = coord.getCityName().isEmpty()
@@ -323,7 +392,8 @@ public class MainActivity extends Activity {
                 : coord.getCityName() + " / " + coord.getDistrictName();
         String locModeStr = prefs.isAutoLocation() ? "Oto" : "Manuel";
         String primaryStr = PrayerSourceResolver.isUsingDiyanet(cmp, mode, primary) ? "Diyanet" : "Matematik";
-        headerText.setText(locLabel + " (" + locModeStr + ") — " + dateStr
+        String dayTag = dayOffset == 0 ? "" : (dayOffset > 0 ? " (+" + dayOffset + " gün)" : " (" + dayOffset + " gün)");
+        headerText.setText(locLabel + " (" + locModeStr + ") — " + dateStr + dayTag
                 + "\nMod: " + formatModeLabel(mode) + "  |  Esas: " + primaryStr);
         updateCountdownText();
         if (alarmWarningText != null) {
@@ -344,7 +414,7 @@ public class MainActivity extends Activity {
         String[] labels = {"İmsak", "Güneş", "Öğle", "İkindi", "Akşam", "Yatsı"};
 
         PrayerTimes activeTimes = PrayerSourceResolver.resolveActiveTimes(cmp, mode, primary);
-        PrayerTimes.PrayerType nextType = findNextPrayerType(cmp, mode, now);
+        PrayerTimes.PrayerType nextType = (dayOffset == 0) ? findNextPrayerType(cmp, mode, now) : null;
 
         ExtraTimes mathExtra = extraCalculator.calculate(cmp.getMathematical());
         ExtraTimes diyExtra = cmp.getDiyanet() != null
@@ -425,6 +495,7 @@ public class MainActivity extends Activity {
                 title.setText("Ek Vakitler & Takvim");
                 title.setTypeface(null, Typeface.BOLD);
                 title.setTextSize(16);
+                title.setTextColor(palette.textPrimary);
                 title.setPadding(0, 0, 0, 12);
                 extraContainer.addView(title);
                 for (String[] pair : separateRows) {
@@ -468,14 +539,14 @@ public class MainActivity extends Activity {
         int bgColor;
         int textColor;
         if (item.isExtra) {
-            bgColor = Color.parseColor("#F8FAFC");
-            textColor = Color.parseColor("#64748B");
+            bgColor = palette.cardAltBg;
+            textColor = palette.textSecondary;
         } else if (item.isNext) {
-            bgColor = Color.parseColor("#EEF6FF");
-            textColor = Color.parseColor("#0F4C81");
+            bgColor = palette.nextRowBg;
+            textColor = palette.textAccent;
         } else {
-            bgColor = Color.WHITE;
-            textColor = Color.parseColor("#111827");
+            bgColor = palette.cardBg;
+            textColor = palette.textPrimary;
         }
         LinearLayout row = createRowContainer(bgColor);
 
@@ -497,7 +568,7 @@ public class MainActivity extends Activity {
             row.addView(createCell(item.label, 1.2f, Gravity.START, boldLabel, textColor));
             row.addView(createCell(mathStr, 1.0f, Gravity.CENTER_HORIZONTAL, boldTime, textColor));
             row.addView(createCell(diyStr, 1.0f, Gravity.CENTER_HORIZONTAL, boldTime, textColor));
-            row.addView(createCell(diffStr, 0.9f, Gravity.END, boldTime, Color.parseColor("#475569")));
+            row.addView(createCell(diffStr, 0.9f, Gravity.END, boldTime, palette.textSecondary));
         } else if (mode == ViewMode.MATHEMATICAL_ONLY) {
             row.addView(createCell(item.label, 1.0f, Gravity.START, boldLabel, textColor));
             row.addView(createCell(mathStr, 1.0f, Gravity.END, boldTime, textColor));
@@ -585,18 +656,18 @@ public class MainActivity extends Activity {
     }
 
     private void addTableHeader(ViewMode mode) {
-        LinearLayout row = createRowContainer(Color.parseColor("#E2E8F0"));
+        LinearLayout row = createRowContainer(palette.headerBg);
         if (mode == ViewMode.COMPARISON) {
-            row.addView(createCell("Vakit", 1.2f, Gravity.START, true, Color.parseColor("#1E293B")));
-            row.addView(createCell("Mat", 1.0f, Gravity.CENTER_HORIZONTAL, true, Color.parseColor("#1E293B")));
-            row.addView(createCell("Diy", 1.0f, Gravity.CENTER_HORIZONTAL, true, Color.parseColor("#1E293B")));
-            row.addView(createCell("Fark", 0.9f, Gravity.END, true, Color.parseColor("#1E293B")));
+            row.addView(createCell("Vakit", 1.2f, Gravity.START, true, palette.textPrimary));
+            row.addView(createCell("Mat", 1.0f, Gravity.CENTER_HORIZONTAL, true, palette.textPrimary));
+            row.addView(createCell("Diy", 1.0f, Gravity.CENTER_HORIZONTAL, true, palette.textPrimary));
+            row.addView(createCell("Fark", 0.9f, Gravity.END, true, palette.textPrimary));
         } else if (mode == ViewMode.MATHEMATICAL_ONLY) {
-            row.addView(createCell("Vakit", 1.0f, Gravity.START, true, Color.parseColor("#1E293B")));
-            row.addView(createCell("Mat", 1.0f, Gravity.END, true, Color.parseColor("#1E293B")));
+            row.addView(createCell("Vakit", 1.0f, Gravity.START, true, palette.textPrimary));
+            row.addView(createCell("Mat", 1.0f, Gravity.END, true, palette.textPrimary));
         } else {
-            row.addView(createCell("Vakit", 1.0f, Gravity.START, true, Color.parseColor("#1E293B")));
-            row.addView(createCell("Diy", 1.0f, Gravity.END, true, Color.parseColor("#1E293B")));
+            row.addView(createCell("Vakit", 1.0f, Gravity.START, true, palette.textPrimary));
+            row.addView(createCell("Diy", 1.0f, Gravity.END, true, palette.textPrimary));
         }
         timesContainer.addView(row);
     }
@@ -658,7 +729,7 @@ public class MainActivity extends Activity {
     private void addSimpleRow(LinearLayout target, String label, String value) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setBackgroundColor(Color.WHITE);
+        row.setBackgroundColor(palette.cardBg);
         row.setPadding(24, 20, 24, 20);
 
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
@@ -672,11 +743,13 @@ public class MainActivity extends Activity {
         left.setText(label);
         left.setTypeface(null, Typeface.BOLD);
         left.setTextSize(15);
+        left.setTextColor(palette.textPrimary);
         left.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView right = new TextView(this);
         right.setText(value);
         right.setTextSize(15);
+        right.setTextColor(palette.textPrimary);
 
         row.addView(left);
         row.addView(right);
@@ -732,17 +805,21 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_COARSE_LOC);
             return;
         }
-        final LocationCoord coarse = locationProvider.getLastKnownCoarseLocation();
-        if (coarse == null) {
-            Toast.makeText(this,
-                    "Cihazdan konum alınamadı. Konum servisinin açık olduğundan emin olun.",
-                    Toast.LENGTH_SHORT).show();
-            return;
-        }
-        prefs.saveLocation(coarse.getLatitude(), coarse.getLongitude());
-        autoLocationResolvedThisSession = false;
-        refreshTimes();
         Toast.makeText(this, "Konum ve vakitler yenileniyor...", Toast.LENGTH_SHORT).show();
+        locationProvider.requestSingleCoarseUpdate(new CoarseLocationProvider.SingleLocationCallback() {
+            @Override
+            public void onLocationResult(LocationCoord coarse) {
+                if (coarse == null) {
+                    Toast.makeText(MainActivity.this,
+                            "Cihazdan konum alınamadı. Konum servisinin açık olduğundan emin olun.",
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                prefs.saveLocation(coarse.getLatitude(), coarse.getLongitude());
+                autoLocationResolvedThisSession = false;
+                refreshTimes();
+            }
+        });
     }
 
     private void syncDiyanet() {
