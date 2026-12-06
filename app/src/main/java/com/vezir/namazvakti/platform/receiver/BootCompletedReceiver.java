@@ -11,6 +11,7 @@ import com.vezir.namazvakti.data.local.AppPrefs;
 import com.vezir.namazvakti.data.local.NotificationRuleStore;
 import com.vezir.namazvakti.data.local.PrayerDbHelper;
 import com.vezir.namazvakti.data.location.CoarseLocationProvider;
+import com.vezir.namazvakti.data.location.LocationSyncHelper;
 import com.vezir.namazvakti.data.remote.DiyanetHttpClient;
 import com.vezir.namazvakti.data.remote.DiyanetJsonParser;
 import com.vezir.namazvakti.domain.calc.AstronomicalCalculator;
@@ -41,6 +42,7 @@ public class BootCompletedReceiver extends BroadcastReceiver {
 
     public static void scheduleNextPrayerAlarm(Context context) {
         Context app = context.getApplicationContext();
+        LocationSyncHelper.checkAndRefreshIfMovedAsync(app);
         WidgetUpdater.updateAllWidgets(app);
 
         NotificationRuleStore ruleStore = new NotificationRuleStore(app);

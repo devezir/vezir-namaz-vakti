@@ -18,6 +18,7 @@ public class AppPrefs {
     private static final String KEY_EXTRA_PREFIX = "extra_item_";
     private static final String KEY_EXTRA_INLINE_PREFIX = "extra_inline_";
     private static final String KEY_NOTIF_ASKED = "notif_perm_asked";
+    private static final String KEY_LAST_LOC_CHECK_MS = "last_loc_check_ms";
     private static final String KEY_DISTRICT_ID = "district_id";
     private static final String KEY_CITY_NAME = "city_name";
     private static final String KEY_DISTRICT_NAME = "district_name";
@@ -114,6 +115,14 @@ public class AppPrefs {
 
     public void setNotificationPermissionAsked(boolean asked) {
         prefs.edit().putBoolean(KEY_NOTIF_ASKED, asked).commit();
+    }
+
+    public long getLastLocationCheckMs() {
+        return prefs.getLong(KEY_LAST_LOC_CHECK_MS, 0L);
+    }
+
+    public void setLastLocationCheckMs(long ts) {
+        prefs.edit().putLong(KEY_LAST_LOC_CHECK_MS, ts).commit();
     }
 
     public String getSelectedDistrictId() {

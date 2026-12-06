@@ -24,7 +24,7 @@ import org.json.JSONObject;
 public final class UpdateChecker {
 
     private static final String RELEASES_API =
-            "https://api.github.com/repos/devezir/vezir-namaz-vakti/releases?per_page=1";
+            "https://api.github.com/repos/devezir/vezir-namaz-vakti/releases?per_page=10";
     private static final int TIMEOUT_MS = 8000;
 
     public static final class UpdateResult {
@@ -59,9 +59,11 @@ public final class UpdateChecker {
             URL url = new URL(RELEASES_API);
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
+            conn.setUseCaches(false);
             conn.setConnectTimeout(TIMEOUT_MS);
             conn.setReadTimeout(TIMEOUT_MS);
             conn.setRequestProperty("Accept", "application/vnd.github+json");
+            conn.setRequestProperty("Cache-Control", "no-cache");
 
             int code = conn.getResponseCode();
             if (code < 200 || code >= 300) {
@@ -81,7 +83,16 @@ public final class UpdateChecker {
                 return new UpdateResult(false, BuildConfig.VERSION_NAME, "", "Yayınlanmış sürüm bulunamadı.");
             }
             JSONObject rel = arr.getJSONObject(0);
-            String tag = rel.optString("tag_name", "");
+            String bestTag = rel.optString("tag_name", "");
+            for (int i = 1; i < arr.length(); i++) {
+                JSONObject cand = arr.getJSONObject(i);
+                String candTag = cand.optString("tag_name", "");
+                if (compareVersionTags(candTag, bestTag) > 0) {
+                    rel = cand;
+                    bestTag = candTag;
+                }
+            }
+            String tag = bestTag;
             String htmlUrl = rel.optString("html_url", "");
             String apkUrl = htmlUrl;
 
@@ -99,7 +110,7 @@ public final class UpdateChecker {
 
             String currentNorm = normalizeTag(BuildConfig.VERSION_NAME);
             String latestNorm = normalizeTag(tag);
-            boolean hasNew = !latestNorm.isEmpty() && !latestNorm.equals(currentNorm);
+            boolean hasNew = !latestNorm.isEmpty() && compareVersionTags(latestNorm, currentNorm) > 0;
             String msg = hasNew
                     ? "Yeni sürüm mevcut: " + tag + " (Mevcut: v" + BuildConfig.VERSION_NAME + ")"
                     : "Uygulamanız güncel (v" + BuildConfig.VERSION_NAME + ").";
@@ -246,5 +257,30 @@ public final class UpdateChecker {
             s = s.substring(1);
         }
         return s;
+    }
+
+    private static int compareVersionTags(String a, String b) {
+        String na = normalizeTag(a);
+        String nb = normalizeTag(b);
+        String[] pa = na.split("[.-]");
+        String[] pb = nb.split("[.-]");
+        int len = Math.max(pa.length, pb.length);
+        for (int i = 0; i < len; i++) {
+            String sa = i < pa.length ? pa[i] : "0";
+            String sb = i < pb.length ? pb[i] : "0";
+            try {
+                int ia = Integer.parseInt(sa);
+                int ib = Integer.parseInt(sb);
+                if (ia != ib) {
+                    return Integer.compare(ia, ib);
+                }
+            } catch (NumberFormatException e) {
+                int cmp = sa.compareToIgnoreCase(sb);
+                if (cmp != 0) {
+                    return cmp;
+                }
+            }
+        }
+        return 0;
     }
 }

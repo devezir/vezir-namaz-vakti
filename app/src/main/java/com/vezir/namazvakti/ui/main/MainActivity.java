@@ -189,6 +189,16 @@ public class MainActivity extends Activity {
         });
         actions.addView(syncButton);
 
+        Button refreshLocBtn = new Button(this);
+        refreshLocBtn.setText("Konumu Yenile");
+        refreshLocBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                refreshLocationManually();
+            }
+        });
+        actions.addView(refreshLocBtn);
+
         Button notifyBtn = new Button(this);
         notifyBtn.setText("Bildirim & Alarm Merkezi");
         notifyBtn.setOnClickListener(new View.OnClickListener() {
@@ -709,6 +719,30 @@ public class MainActivity extends Activity {
                 }
             }
         }).start();
+    }
+
+    private void refreshLocationManually() {
+        if (!prefs.isAutoLocation()) {
+            Toast.makeText(this,
+                    "Konum modu Manuel — Ayarlar'dan Otomatik seçebilirsiniz.",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 23 && !locationProvider.hasCoarseLocationPermission()) {
+            requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_COARSE_LOC);
+            return;
+        }
+        final LocationCoord coarse = locationProvider.getLastKnownCoarseLocation();
+        if (coarse == null) {
+            Toast.makeText(this,
+                    "Cihazdan konum alınamadı. Konum servisinin açık olduğundan emin olun.",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+        prefs.saveLocation(coarse.getLatitude(), coarse.getLongitude());
+        autoLocationResolvedThisSession = false;
+        refreshTimes();
+        Toast.makeText(this, "Konum ve vakitler yenileniyor...", Toast.LENGTH_SHORT).show();
     }
 
     private void syncDiyanet() {
