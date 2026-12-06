@@ -301,10 +301,43 @@ public class SettingsActivity extends Activity {
                                         new AlertDialog.Builder(SettingsActivity.this)
                                                 .setTitle("Yeni Sürüm Bulundu")
                                                 .setMessage(res.message)
-                                                .setPositiveButton("İndir", new DialogInterface.OnClickListener() {
+                                                .setPositiveButton("İndir ve Güncelle", new DialogInterface.OnClickListener() {
                                                     @Override
                                                     public void onClick(DialogInterface dialog, int which) {
-                                                        UpdateChecker.openUrl(SettingsActivity.this, res.downloadUrl);
+                                                        updateBtn.setEnabled(false);
+                                                        updateBtn.setText("İndiriliyor... %0");
+                                                        new Thread(new Runnable() {
+                                                            @Override
+                                                            public void run() {
+                                                                UpdateChecker.downloadAndInstall(
+                                                                        SettingsActivity.this,
+                                                                        res.downloadUrl,
+                                                                        new UpdateChecker.DownloadCallback() {
+                                                                            @Override
+                                                                            public void onProgress(final int percent) {
+                                                                                runOnUiThread(new Runnable() {
+                                                                                    @Override
+                                                                                    public void run() {
+                                                                                        updateBtn.setText("İndiriliyor... %" + percent);
+                                                                                    }
+                                                                                });
+                                                                            }
+
+                                                                            @Override
+                                                                            public void onCompleted(final boolean success, final String message) {
+                                                                                runOnUiThread(new Runnable() {
+                                                                                    @Override
+                                                                                    public void run() {
+                                                                                        updateBtn.setEnabled(true);
+                                                                                        updateBtn.setText("Güncellemeleri Kontrol Et (v" + BuildConfig.VERSION_NAME + ")");
+                                                                                        Toast.makeText(SettingsActivity.this, message, Toast.LENGTH_LONG).show();
+                                                                                    }
+                                                                                });
+                                                                            }
+                                                                        }
+                                                                );
+                                                            }
+                                                        }).start();
                                                     }
                                                 })
                                                 .setNegativeButton("Kapat", null)

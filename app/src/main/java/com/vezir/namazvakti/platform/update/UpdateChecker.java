@@ -3,8 +3,14 @@ package com.vezir.namazvakti.platform.update;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
 import com.vezir.namazvakti.BuildConfig;
+import java.io.BufferedInputStream;
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -103,6 +109,118 @@ public final class UpdateChecker {
         } finally {
             if (reader != null) {
                 try { reader.close(); } catch (Exception ignored) {}
+            }
+            if (conn != null) {
+                conn.disconnect();
+            }
+        }
+    }
+
+    public interface DownloadCallback {
+        void onProgress(int percent);
+        void onCompleted(boolean success, String message);
+    }
+
+    public static void downloadAndInstall(Context context, String apkUrl, DownloadCallback callback) {
+        if (!BuildConfig.ENABLE_SELF_UPDATE) {
+            callback.onCompleted(false, "Bu sürüm Google Play Store üzerinden güncellenir.");
+            return;
+        }
+        if (apkUrl == null || !apkUrl.endsWith(".apk")) {
+            openUrl(context, apkUrl);
+            callback.onCompleted(true, "Tarayıcı açıldı.");
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 26 && !context.getPackageManager().canRequestPackageInstalls()) {
+            Intent permIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+            permIntent.setData(Uri.parse("package:" + context.getPackageName()));
+            permIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                context.startActivity(permIntent);
+            } catch (Exception ignored) {
+            }
+            callback.onCompleted(false, "Lütfen 'Bu kaynaktan yüklemeye izin ver' ayarını açıp tekrar deneyin.");
+            return;
+        }
+
+        HttpURLConnection conn = null;
+        InputStream in = null;
+        FileOutputStream out = null;
+        try {
+            String currentUrl = apkUrl;
+            int redirects = 0;
+            while (redirects < 5) {
+                URL url = new URL(currentUrl);
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setInstanceFollowRedirects(true);
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(30000);
+                int code = conn.getResponseCode();
+                if (code == HttpURLConnection.HTTP_MOVED_TEMP
+                        || code == HttpURLConnection.HTTP_MOVED_PERM
+                        || code == 307 || code == 308) {
+                    String loc = conn.getHeaderField("Location");
+                    conn.disconnect();
+                    if (loc == null || loc.isEmpty()) {
+                        break;
+                    }
+                    currentUrl = loc;
+                    redirects++;
+                    continue;
+                }
+                break;
+            }
+
+            if (conn == null || conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
+                callback.onCompleted(false, "APK indirilemedi.");
+                return;
+            }
+
+            File dir = new File(context.getCacheDir(), "updates");
+            if (!dir.exists()) {
+                dir.mkdirs();
+            }
+            File outFile = new File(dir, "update.apk");
+            if (outFile.exists()) {
+                outFile.delete();
+            }
+
+            int total = conn.getContentLength();
+            in = new BufferedInputStream(conn.getInputStream());
+            out = new FileOutputStream(outFile);
+            byte[] buf = new byte[8192];
+            long downloaded = 0;
+            int lastPct = -1;
+            int len;
+            while ((len = in.read(buf)) != -1) {
+                out.write(buf, 0, len);
+                downloaded += len;
+                if (total > 0) {
+                    int pct = (int) ((downloaded * 100L) / total);
+                    if (pct != lastPct) {
+                        lastPct = pct;
+                        callback.onProgress(pct);
+                    }
+                }
+            }
+            out.flush();
+            out.close();
+            out = null;
+
+            Uri contentUri = Uri.parse("content://" + context.getPackageName() + ".apkprovider/update.apk");
+            Intent installIntent = new Intent(Intent.ACTION_VIEW);
+            installIntent.setDataAndType(contentUri, "application/vnd.android.package-archive");
+            installIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            context.startActivity(installIntent);
+            callback.onCompleted(true, "Kurulum ekranı açıldı.");
+        } catch (Exception e) {
+            callback.onCompleted(false, "İndirme hatası: " + e.getMessage());
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Exception ignored) {}
+            }
+            if (out != null) {
+                try { out.close(); } catch (Exception ignored) {}
             }
             if (conn != null) {
                 conn.disconnect();
