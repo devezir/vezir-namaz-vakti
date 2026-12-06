@@ -37,7 +37,11 @@ import com.vezir.namazvakti.platform.receiver.BootCompletedReceiver;
 import com.vezir.namazvakti.ui.common.UiInsetsHelper;
 import com.vezir.namazvakti.ui.health.HealthActivity;
 import com.vezir.namazvakti.ui.settings.SettingsActivity;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
 import java.util.TimeZone;
 
 /**
@@ -318,59 +322,169 @@ public class MainActivity extends Activity {
         };
         String[] labels = {"İmsak", "Güneş", "Öğle", "İkindi", "Akşam", "Yatsı"};
 
+        PrayerTimes activeTimes = PrayerSourceResolver.resolveActiveTimes(cmp, mode, primary);
         PrayerTimes.PrayerType nextType = findNextPrayerType(cmp, mode, now);
+
+        ExtraTimes mathExtra = extraCalculator.calculate(cmp.getMathematical());
+        ExtraTimes diyExtra = cmp.getDiyanet() != null
+                ? extraCalculator.calculate(cmp.getDiyanet())
+                : null;
+        ExtraTimes activeExtra = PrayerSourceResolver.isUsingDiyanet(cmp, mode, primary) && diyExtra != null
+                ? diyExtra
+                : mathExtra;
+
+        List<TimelineRow> timeline = new ArrayList<TimelineRow>();
         for (int i = 0; i < types.length; i++) {
-            addPrayerRow(labels[i], types[i], cmp, mode, types[i] == nextType);
+            int mathMin = cmp.getMathematical().getTime(types[i]);
+            int diyMin = cmp.getDiyanet() != null ? cmp.getDiyanet().getTime(types[i]) : -1;
+            int sortMin = activeTimes.getTime(types[i]);
+            timeline.add(new TimelineRow(labels[i], mathMin, diyMin, sortMin, false, types[i] == nextType));
+        }
+
+        if (prefs.isShowExtraTimes()) {
+            addInlineExtraIfEnabled(timeline, AppPrefs.ExtraItem.TEHECCUD, "Teheccüd",
+                    mathExtra.getTeheccud(), diyExtra != null ? diyExtra.getTeheccud() : -1, activeExtra.getTeheccud());
+            addInlineExtraIfEnabled(timeline, AppPrefs.ExtraItem.ISRAK, "İşrak",
+                    mathExtra.getIsrak(), diyExtra != null ? diyExtra.getIsrak() : -1, activeExtra.getIsrak());
+            addInlineExtraIfEnabled(timeline, AppPrefs.ExtraItem.DUHA, "Duha",
+                    mathExtra.getDuha(), diyExtra != null ? diyExtra.getDuha() : -1, activeExtra.getDuha());
+            addInlineExtraIfEnabled(timeline, AppPrefs.ExtraItem.ZEVAL, "Zeval",
+                    mathExtra.getZeval(), diyExtra != null ? diyExtra.getZeval() : -1, activeExtra.getZeval());
+            addInlineExtraIfEnabled(timeline, AppPrefs.ExtraItem.ISFIRAR, "İsfirar",
+                    mathExtra.getIsfirar(), diyExtra != null ? diyExtra.getIsfirar() : -1, activeExtra.getIsfirar());
+            addInlineExtraIfEnabled(timeline, AppPrefs.ExtraItem.MIDNIGHT, "Gece Yarısı",
+                    mathExtra.getGeceYarisi(), diyExtra != null ? diyExtra.getGeceYarisi() : -1, activeExtra.getGeceYarisi());
+        }
+
+        Collections.sort(timeline, new Comparator<TimelineRow>() {
+            @Override
+            public int compare(TimelineRow a, TimelineRow b) {
+                return Integer.compare(a.sortMinutes, b.sortMinutes);
+            }
+        });
+
+        for (TimelineRow row : timeline) {
+            addTimelineRow(row, mode);
         }
 
         extraContainer.removeAllViews();
         if (prefs.isShowExtraTimes()) {
-            boolean anyEnabled = false;
-            for (AppPrefs.ExtraItem item : AppPrefs.ExtraItem.values()) {
-                if (prefs.isExtraItemEnabled(item)) {
-                    anyEnabled = true;
-                    break;
-                }
+            List<String[]> separateRows = new ArrayList<String[]>();
+            if (isSeparateExtra(AppPrefs.ExtraItem.HIJRI)) {
+                separateRows.add(new String[]{"Hicri Tarih", activeExtra.getHicriTarih()});
             }
-            if (anyEnabled) {
-                PrayerTimes base = PrayerSourceResolver.resolveActiveTimes(cmp, mode, primary);
-                ExtraTimes extra = extraCalculator.calculate(base);
+            if (isSeparateExtra(AppPrefs.ExtraItem.ISRAK)) {
+                separateRows.add(new String[]{"İşrak", PrayerTimes.formatMinutes(activeExtra.getIsrak())});
+            }
+            if (isSeparateExtra(AppPrefs.ExtraItem.DUHA)) {
+                separateRows.add(new String[]{"Duha (Kuşluk)", PrayerTimes.formatMinutes(activeExtra.getDuha())});
+            }
+            if (isSeparateExtra(AppPrefs.ExtraItem.ZEVAL)) {
+                separateRows.add(new String[]{"Zeval (Öğle Kerahati)", PrayerTimes.formatMinutes(activeExtra.getZeval())});
+            }
+            if (isSeparateExtra(AppPrefs.ExtraItem.ISFIRAR)) {
+                separateRows.add(new String[]{"İsfirar-ı Şems (Akşam Kerahati)", PrayerTimes.formatMinutes(activeExtra.getIsfirar())});
+            }
+            if (isSeparateExtra(AppPrefs.ExtraItem.MIDNIGHT)) {
+                separateRows.add(new String[]{"Gece Yarısı", PrayerTimes.formatMinutes(activeExtra.getGeceYarisi())});
+            }
+            if (isSeparateExtra(AppPrefs.ExtraItem.TEHECCUD)) {
+                separateRows.add(new String[]{"Teheccüd (Seher)", PrayerTimes.formatMinutes(activeExtra.getTeheccud())});
+            }
+            if (isSeparateExtra(AppPrefs.ExtraItem.DURATION)) {
+                separateRows.add(new String[]{
+                        "Gündüz / Gece Süresi",
+                        (activeExtra.getGunduzSuresiDk() / 60) + "s " + (activeExtra.getGunduzSuresiDk() % 60) + "dk / "
+                                + (activeExtra.getGeceSuresiDk() / 60) + "s " + (activeExtra.getGeceSuresiDk() % 60) + "dk"
+                });
+            }
 
+            if (!separateRows.isEmpty()) {
                 TextView title = new TextView(this);
                 title.setText("Ek Vakitler & Takvim");
                 title.setTypeface(null, Typeface.BOLD);
                 title.setTextSize(16);
                 title.setPadding(0, 0, 0, 12);
                 extraContainer.addView(title);
-
-                if (prefs.isExtraItemEnabled(AppPrefs.ExtraItem.HIJRI)) {
-                    addSimpleRow(extraContainer, "Hicri Tarih", extra.getHicriTarih());
-                }
-                if (prefs.isExtraItemEnabled(AppPrefs.ExtraItem.ISRAK)) {
-                    addSimpleRow(extraContainer, "İşrak", PrayerTimes.formatMinutes(extra.getIsrak()));
-                }
-                if (prefs.isExtraItemEnabled(AppPrefs.ExtraItem.DUHA)) {
-                    addSimpleRow(extraContainer, "Duha (Kuşluk)", PrayerTimes.formatMinutes(extra.getDuha()));
-                }
-                if (prefs.isExtraItemEnabled(AppPrefs.ExtraItem.ZEVAL)) {
-                    addSimpleRow(extraContainer, "Zeval (Öğle Kerahati)", PrayerTimes.formatMinutes(extra.getZeval()));
-                }
-                if (prefs.isExtraItemEnabled(AppPrefs.ExtraItem.ISFIRAR)) {
-                    addSimpleRow(extraContainer, "İsfirar-ı Şems (Akşam Kerahati)", PrayerTimes.formatMinutes(extra.getIsfirar()));
-                }
-                if (prefs.isExtraItemEnabled(AppPrefs.ExtraItem.MIDNIGHT)) {
-                    addSimpleRow(extraContainer, "Gece Yarısı", PrayerTimes.formatMinutes(extra.getGeceYarisi()));
-                }
-                if (prefs.isExtraItemEnabled(AppPrefs.ExtraItem.TEHECCUD)) {
-                    addSimpleRow(extraContainer, "Teheccüd (Seher)", PrayerTimes.formatMinutes(extra.getTeheccud()));
-                }
-                if (prefs.isExtraItemEnabled(AppPrefs.ExtraItem.DURATION)) {
-                    addSimpleRow(extraContainer, "Gündüz / Gece Süresi",
-                            (extra.getGunduzSuresiDk() / 60) + "s " + (extra.getGunduzSuresiDk() % 60) + "dk / "
-                                    + (extra.getGeceSuresiDk() / 60) + "s " + (extra.getGeceSuresiDk() % 60) + "dk");
+                for (String[] pair : separateRows) {
+                    addSimpleRow(extraContainer, pair[0], pair[1]);
                 }
             }
         }
+    }
+
+    private boolean isSeparateExtra(AppPrefs.ExtraItem item) {
+        return prefs.isExtraItemEnabled(item) && !prefs.isExtraItemInline(item);
+    }
+
+    private void addInlineExtraIfEnabled(List<TimelineRow> list, AppPrefs.ExtraItem item,
+                                         String label, int mathMin, int diyMin, int sortMin) {
+        if (prefs.isExtraItemEnabled(item) && prefs.isExtraItemInline(item)) {
+            list.add(new TimelineRow("· " + label, mathMin, diyMin, sortMin, true, false));
+        }
+    }
+
+    private static final class TimelineRow {
+        final String label;
+        final int mathMinutes;
+        final int diyMinutes;
+        final int sortMinutes;
+        final boolean isExtra;
+        final boolean isNext;
+
+        TimelineRow(String label, int mathMinutes, int diyMinutes,
+                    int sortMinutes, boolean isExtra, boolean isNext) {
+            this.label = label;
+            this.mathMinutes = mathMinutes;
+            this.diyMinutes = diyMinutes;
+            this.sortMinutes = sortMinutes;
+            this.isExtra = isExtra;
+            this.isNext = isNext;
+        }
+    }
+
+    private void addTimelineRow(TimelineRow item, ViewMode mode) {
+        int bgColor;
+        int textColor;
+        if (item.isExtra) {
+            bgColor = Color.parseColor("#F8FAFC");
+            textColor = Color.parseColor("#64748B");
+        } else if (item.isNext) {
+            bgColor = Color.parseColor("#EEF6FF");
+            textColor = Color.parseColor("#0F4C81");
+        } else {
+            bgColor = Color.WHITE;
+            textColor = Color.parseColor("#111827");
+        }
+        LinearLayout row = createRowContainer(bgColor);
+
+        String mathStr = PrayerTimes.formatMinutes(item.mathMinutes);
+        String diyStr = item.diyMinutes >= 0 ? PrayerTimes.formatMinutes(item.diyMinutes) : "--:--";
+        boolean boldLabel = !item.isExtra;
+        boolean boldTime = !item.isExtra && item.isNext;
+
+        if (mode == ViewMode.COMPARISON) {
+            String diffStr = "-";
+            if (item.diyMinutes >= 0) {
+                int diff = item.diyMinutes - item.mathMinutes;
+                if (diff == 0) {
+                    diffStr = "0 dk";
+                } else {
+                    diffStr = (diff > 0 ? "+" : "") + diff + " dk";
+                }
+            }
+            row.addView(createCell(item.label, 1.2f, Gravity.START, boldLabel, textColor));
+            row.addView(createCell(mathStr, 1.0f, Gravity.CENTER_HORIZONTAL, boldTime, textColor));
+            row.addView(createCell(diyStr, 1.0f, Gravity.CENTER_HORIZONTAL, boldTime, textColor));
+            row.addView(createCell(diffStr, 0.9f, Gravity.END, boldTime, Color.parseColor("#475569")));
+        } else if (mode == ViewMode.MATHEMATICAL_ONLY) {
+            row.addView(createCell(item.label, 1.0f, Gravity.START, boldLabel, textColor));
+            row.addView(createCell(mathStr, 1.0f, Gravity.END, boldTime, textColor));
+        } else {
+            row.addView(createCell(item.label, 1.0f, Gravity.START, boldLabel, textColor));
+            row.addView(createCell(diyStr, 1.0f, Gravity.END, boldTime, textColor));
+        }
+        timesContainer.addView(row);
     }
 
     private PrayerTimes resolveActiveTimes(PrayerComparison cmp, ViewMode mode) {

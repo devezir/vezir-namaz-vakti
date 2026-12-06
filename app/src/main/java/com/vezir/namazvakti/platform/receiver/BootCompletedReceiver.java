@@ -17,6 +17,7 @@ import com.vezir.namazvakti.domain.model.LocationCoord;
 import com.vezir.namazvakti.domain.model.PrayerComparison;
 import com.vezir.namazvakti.domain.model.PrayerTimes;
 import com.vezir.namazvakti.platform.compat.AlarmCompat;
+import com.vezir.namazvakti.platform.widget.WidgetUpdater;
 import java.util.Calendar;
 import java.util.TimeZone;
 
@@ -101,6 +102,7 @@ public class BootCompletedReceiver extends BroadcastReceiver {
             );
             scheduleAlarmAt(context, tomorrow, labels[0], nextActive.getTime(PrayerTimes.PrayerType.IMSAK), 2000);
         }
+        WidgetUpdater.updateAllWidgets(context);
     }
 
     private static void scheduleAlarmAt(Context context, Calendar dayCal, String label, int pMin, int reqCode) {

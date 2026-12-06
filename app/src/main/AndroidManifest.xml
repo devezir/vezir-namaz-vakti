@@ -52,6 +52,30 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".platform.widget.PrayerStripWidgetProvider"
+            android:exported="true"
+            android:label="Vezir Namaz Vakti (4x1 Şerit)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_prayer_strip_info" />
+        </receiver>
+
+        <receiver
+            android:name=".platform.widget.PrayerCardWidgetProvider"
+            android:exported="true"
+            android:label="Vezir Namaz Vakti (4x2 Günlük Kart)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_prayer_card_info" />
+        </receiver>
+
     </application>
 
 </manifest>

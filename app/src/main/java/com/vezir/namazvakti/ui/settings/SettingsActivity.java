@@ -25,6 +25,7 @@ import com.vezir.namazvakti.domain.model.LocationCoord;
 import com.vezir.namazvakti.domain.model.PrimarySource;
 import com.vezir.namazvakti.domain.model.ViewMode;
 import com.vezir.namazvakti.platform.update.UpdateChecker;
+import com.vezir.namazvakti.platform.widget.WidgetUpdater;
 import com.vezir.namazvakti.ui.common.UiInsetsHelper;
 
 /**
@@ -132,12 +133,37 @@ public class SettingsActivity extends Activity {
         extraSubContainer.setPadding(48, 0, 0, 16);
         final AppPrefs.ExtraItem[] extraItems = AppPrefs.ExtraItem.values();
         final CheckBox[] extraItemChecks = new CheckBox[extraItems.length];
+        final CheckBox[] extraInlineChecks = new CheckBox[extraItems.length];
         for (int i = 0; i < extraItems.length; i++) {
-            CheckBox cb = new CheckBox(this);
-            cb.setText(extraItems[i].label);
-            cb.setChecked(prefs.isExtraItemEnabled(extraItems[i]));
+            final AppPrefs.ExtraItem item = extraItems[i];
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setPadding(0, 4, 0, 4);
+
+            final CheckBox cb = new CheckBox(this);
+            cb.setText(item.label);
+            cb.setChecked(prefs.isExtraItemEnabled(item));
+            cb.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             extraItemChecks[i] = cb;
-            extraSubContainer.addView(cb);
+            row.addView(cb);
+
+            if (item.timeBased) {
+                final CheckBox inlineCb = new CheckBox(this);
+                inlineCb.setText("Ana listede");
+                inlineCb.setTextSize(12);
+                inlineCb.setChecked(prefs.isExtraItemInline(item));
+                inlineCb.setEnabled(cb.isChecked());
+                extraInlineChecks[i] = inlineCb;
+                row.addView(inlineCb);
+
+                cb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+                    @Override
+                    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                        inlineCb.setEnabled(isChecked);
+                    }
+                });
+            }
+            extraSubContainer.addView(row);
         }
         extraSubContainer.setVisibility(extraCheck.isChecked() ? View.VISIBLE : View.GONE);
         root.addView(extraSubContainer);
@@ -222,6 +248,9 @@ public class SettingsActivity extends Activity {
                 prefs.setShowExtraTimes(extraCheck.isChecked());
                 for (int i = 0; i < extraItems.length; i++) {
                     prefs.setExtraItemEnabled(extraItems[i], extraItemChecks[i].isChecked());
+                    if (extraInlineChecks[i] != null) {
+                        prefs.setExtraItemInline(extraItems[i], extraInlineChecks[i].isChecked());
+                    }
                 }
 
                 boolean autoLoc = rbLocAuto.isChecked();
@@ -238,6 +267,7 @@ public class SettingsActivity extends Activity {
                         prefs.saveLocation(cityCoord.lat, cityCoord.lon);
                     }
                 }
+                WidgetUpdater.updateAllWidgets(SettingsActivity.this);
                 Toast.makeText(SettingsActivity.this, "Ayarlar kaydedildi.", Toast.LENGTH_SHORT).show();
                 finish();
             }
