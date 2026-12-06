@@ -81,6 +81,19 @@ public class NotificationCompat {
         return true;
     }
 
+    public static boolean isDoNotDisturbActive(Context context) {
+        if (Build.VERSION.SDK_INT >= 23) {
+            NotificationManager nm = (NotificationManager)
+                    context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                int filter = nm.getCurrentInterruptionFilter();
+                return filter != NotificationManager.INTERRUPTION_FILTER_ALL
+                        && filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN;
+            }
+        }
+        return false;
+    }
+
     public static void openNotificationSettings(Context context) {
         Intent intent = new Intent();
         if (Build.VERSION.SDK_INT >= 26) {

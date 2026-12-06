@@ -181,10 +181,20 @@ public class HealthActivity extends Activity {
                                     @Override
                                     public void run() {
                                         v.setEnabled(true);
+                                        String toastMsg;
+                                        if (ok) {
+                                            String newLast = repo.getLastCachedDiyanetDateFormatted();
+                                            int newDays = repo.getCachedDiyanetDaysCount();
+                                            toastMsg = newLast != null
+                                                    ? "Güncellendi — " + newLast + " tarihine kadar " + newDays + " gün hazır."
+                                                    : "Diyanet vakitleri güncellendi.";
+                                        } else {
+                                            toastMsg = "Diyanet verisi alınamadı.";
+                                        }
                                         Toast.makeText(
                                                 HealthActivity.this,
-                                                ok ? "Diyanet vakitleri güncellendi." : "Diyanet verisi alınamadı.",
-                                                Toast.LENGTH_SHORT
+                                                toastMsg,
+                                                Toast.LENGTH_LONG
                                         ).show();
                                         renderHealth();
                                     }
@@ -194,6 +204,21 @@ public class HealthActivity extends Activity {
                     }
                 }
         );
+
+        if (NotificationCompat.isDoNotDisturbActive(this)) {
+            addGuideCard(
+                    "Rahatsız Etme (DND) Modu Açık",
+                    "Cihazınız şu an Rahatsız Etme modunda: Sesli bildirimler susabilir. "
+                            + "Kesin uyanmak istediğiniz kurallarda uyarı türünü 'Çalar Saat Alarmı' seçin.",
+                    "Bildirim Ayarlarını Aç",
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            NotificationCompat.openNotificationSettings(HealthActivity.this);
+                        }
+                    }
+            );
+        }
 
         if (s.isLegacyTlsUnsupported()) {
             addCard(

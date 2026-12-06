@@ -131,6 +131,8 @@ Projenin açık/düzenli kaynak yönetimi ve sürüm takibi için GitHub planı:
 
 * **İkindi Vakti Mezhep Seçeneği (Standart `1x` vs Hanefi `2x`):**
   * *Not:* Eklendiği takdirde kullanıcıların kafasını karıştırmamak için ayar ekranında mutlaka **çok detaylı, sade ve örnekli bir açıklama** (Türkiye'de Diyanet ezanının `1x` / Şafii vaktine göre okunduğu, Hanefi `2x` vaktinin neden ~30-50 dk daha geç olduğu ve ne zaman tercih edildiği) ile birlikte sunulacaktır.
+* **Namaz Vaktinde Otomatik Sessize Alma (Ters Yön DND):**
+  * Kullanıcının seçtiği vakitlerde telefonu otomatik olarak belirlenen süre boyunca (ör. 20 dk) sessize / Rahatsız Etme moduna alıp süre bitince geri açma özelliği (`ACCESS_NOTIFICATION_POLICY` izni gerektirir).
 
 ---
 
