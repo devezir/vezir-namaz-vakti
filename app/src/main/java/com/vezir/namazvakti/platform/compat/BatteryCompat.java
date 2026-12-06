@@ -46,25 +46,25 @@ public class BatteryCompat {
         String m = manufacturer.toLowerCase(Locale.US);
         if (m.contains("xiaomi") || m.contains("redmi") || m.contains("poco")) {
             return "Xiaomi / Redmi / Poco cihazlarda:\n"
-                    + "1) Ayarlar > Uygulamalar > Vezir Namaz Vakti > Otomatik Baslatma'yi acin.\n"
-                    + "2) Pil Tasarrufu bolumunden 'Kisitlama Yok' secenegini secin.";
+                    + "1) Ayarlar > Uygulamalar > Vezir Namaz Vakti > Otomatik Başlatma'yı açın.\n"
+                    + "2) Pil Tasarrufu bölümünden 'Kısıtlama Yok' seçeneğini seçin.";
         }
         if (m.contains("samsung")) {
             return "Samsung cihazlarda:\n"
-                    + "1) Ayarlar > Pil > Arka Plan Kullanim Sinirlari bolumune girin.\n"
+                    + "1) Ayarlar > Pil > Arka Plan Kullanım Sınırları bölümüne girin.\n"
                     + "2) Vezir Namaz Vakti'ni 'Asla Uyutulmayan Uygulamalar' listesine ekleyin.";
         }
         if (m.contains("huawei") || m.contains("honor")) {
             return "Huawei / Honor cihazlarda:\n"
-                    + "1) Ayarlar > Pil > Uygulama Baslatma'ya girin.\n"
-                    + "2) Otomatik yonetimi kapatip 'Arka planda calis' secenegini aktif edin.";
+                    + "1) Ayarlar > Pil > Uygulama Başlatma'ya girin.\n"
+                    + "2) Otomatik yönetimi kapatıp 'Arka planda çalış' seçeneğini aktif edin.";
         }
         if (m.contains("oppo") || m.contains("realme") || m.contains("oneplus")) {
             return "Oppo / Realme / OnePlus cihazlarda:\n"
-                    + "1) Uygulama Bilgisi > Pil Kullanimi'na girin.\n"
-                    + "2) 'Arka plan etkinligine izin ver' ve 'Otomatik baslat' seceneklerini acin.";
+                    + "1) Uygulama Bilgisi > Pil Kullanımı'na girin.\n"
+                    + "2) 'Arka plan etkinliğine izin ver' ve 'Otomatik başlat' seçeneklerini açın.";
         }
-        return "Cihazinizin Ayarlar > Uygulamalar > Vezir Namaz Vakti > Pil bolumunden "
-                + "'Kisitlanmamis / Sinirsiz' secenegini secmeniz vakit bildirimlerinin gecikmesini onler.";
+        return "Cihazınızın Ayarlar > Uygulamalar > Vezir Namaz Vakti > Pil bölümünden "
+                + "'Kısıtlanmamış / Sınırsız' seçeneğini seçmeniz vakit bildirimlerinin gecikmesini önler.";
     }
 }

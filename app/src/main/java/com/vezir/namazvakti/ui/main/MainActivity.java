@@ -7,6 +7,9 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -27,6 +30,7 @@ import com.vezir.namazvakti.domain.model.PrayerComparison;
 import com.vezir.namazvakti.domain.model.PrayerTimes;
 import com.vezir.namazvakti.domain.model.ViewMode;
 import com.vezir.namazvakti.platform.receiver.BootCompletedReceiver;
+import com.vezir.namazvakti.ui.common.UiInsetsHelper;
 import com.vezir.namazvakti.ui.health.HealthActivity;
 import com.vezir.namazvakti.ui.settings.SettingsActivity;
 import java.util.Calendar;
@@ -45,9 +49,22 @@ public class MainActivity extends Activity {
     private ExtraTimesCalculator extraCalculator;
 
     private TextView headerText;
+    private TextView countdownText;
     private LinearLayout timesContainer;
     private LinearLayout extraContainer;
     private Button syncButton;
+
+    private final Handler countdownHandler = new Handler(Looper.getMainLooper());
+    private PrayerComparison lastComparison;
+    private ViewMode lastMode = ViewMode.COMPARISON;
+
+    private final Runnable countdownTick = new Runnable() {
+        @Override
+        public void run() {
+            updateCountdownText();
+            countdownHandler.postDelayed(this, 1000L);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -72,22 +89,45 @@ public class MainActivity extends Activity {
         super.onResume();
         refreshTimes();
         BootCompletedReceiver.scheduleNextPrayerAlarm(this);
+        countdownHandler.removeCallbacks(countdownTick);
+        countdownHandler.post(countdownTick);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        countdownHandler.removeCallbacks(countdownTick);
     }
 
     private void buildLayout() {
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(Color.parseColor("#F5F6F8"));
+        UiInsetsHelper.applySystemBarInsets(scroll);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(32, 32, 32, 32);
 
         headerText = new TextView(this);
-        headerText.setTextSize(18);
+        headerText.setTextSize(17);
         headerText.setTypeface(null, Typeface.BOLD);
         headerText.setTextColor(Color.parseColor("#1B263B"));
-        headerText.setPadding(0, 0, 0, 24);
+        headerText.setPadding(0, 0, 0, 12);
         root.addView(headerText);
+
+        countdownText = new TextView(this);
+        countdownText.setTextSize(15);
+        countdownText.setTypeface(null, Typeface.BOLD);
+        countdownText.setTextColor(Color.parseColor("#0F4C81"));
+        countdownText.setBackgroundColor(Color.parseColor("#E8F1FA"));
+        countdownText.setPadding(24, 16, 24, 16);
+        LinearLayout.LayoutParams cdLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        cdLp.setMargins(0, 0, 0, 20);
+        countdownText.setLayoutParams(cdLp);
+        root.addView(countdownText);
 
         timesContainer = new LinearLayout(this);
         timesContainer.setOrientation(LinearLayout.VERTICAL);
@@ -103,7 +143,7 @@ public class MainActivity extends Activity {
         actions.setPadding(0, 32, 0, 0);
 
         syncButton = new Button(this);
-        syncButton.setText("Diyanet Vakitlerini Cek / Guncelle");
+        syncButton.setText("Diyanet Vakitlerini Çek / Güncelle");
         syncButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -113,7 +153,7 @@ public class MainActivity extends Activity {
         actions.addView(syncButton);
 
         Button settingsBtn = new Button(this);
-        settingsBtn.setText("Ayarlar (Gorunum Modu, Ek Vakitler, Ilce)");
+        settingsBtn.setText("Ayarlar (Görünüm Modu, Ek Vakitler, İlçe)");
         settingsBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -123,7 +163,7 @@ public class MainActivity extends Activity {
         actions.addView(settingsBtn);
 
         Button healthBtn = new Button(this);
-        healthBtn.setText("Uygulama Sagligi (Pil & Bildirim Ayarlari)");
+        healthBtn.setText("Uygulama Sağlığı (Pil & Bildirim Ayarları)");
         healthBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -179,14 +219,19 @@ public class MainActivity extends Activity {
                 year, month, day, coord, prefs.getSelectedDistrictId()
         );
         ViewMode mode = prefs.getViewMode();
+        lastComparison = cmp;
+        lastMode = mode;
 
         String dateStr = (day < 10 ? "0" : "") + day + "." + (month < 10 ? "0" : "") + month + "." + year;
         String locLabel = coord.getCityName().isEmpty()
                 ? "Konum"
                 : coord.getCityName() + " / " + coord.getDistrictName();
         headerText.setText(locLabel + " — " + dateStr + "\nMod: " + formatModeLabel(mode));
+        updateCountdownText();
 
         timesContainer.removeAllViews();
+        addTableHeader(mode);
+
         PrayerTimes.PrayerType[] types = {
                 PrayerTimes.PrayerType.IMSAK,
                 PrayerTimes.PrayerType.GUNES,
@@ -195,10 +240,11 @@ public class MainActivity extends Activity {
                 PrayerTimes.PrayerType.AKSAM,
                 PrayerTimes.PrayerType.YATSI
         };
-        String[] labels = {"Imsak", "Gunes", "Ogle", "Ikindi", "Aksam", "Yatsi"};
+        String[] labels = {"İmsak", "Güneş", "Öğle", "İkindi", "Akşam", "Yatsı"};
 
+        PrayerTimes.PrayerType nextType = findNextPrayerType(cmp, mode, now);
         for (int i = 0; i < types.length; i++) {
-            addPrayerRow(labels[i], types[i], cmp, mode);
+            addPrayerRow(labels[i], types[i], cmp, mode, types[i] == nextType);
         }
 
         extraContainer.removeAllViews();
@@ -216,35 +262,168 @@ public class MainActivity extends Activity {
             extraContainer.addView(title);
 
             addSimpleRow(extraContainer, "Hicri Tarih", extra.getHicriTarih());
-            addSimpleRow(extraContainer, "Israk", PrayerTimes.formatMinutes(extra.getIsrak()));
-            addSimpleRow(extraContainer, "Duha (Kusluk)", PrayerTimes.formatMinutes(extra.getDuha()));
-            addSimpleRow(extraContainer, "Zeval (Ogle Kerahati)", PrayerTimes.formatMinutes(extra.getZeval()));
-            addSimpleRow(extraContainer, "Isfirar-i Sems (Aksam Kerahati)", PrayerTimes.formatMinutes(extra.getIsfirar()));
-            addSimpleRow(extraContainer, "Gece Yarisi", PrayerTimes.formatMinutes(extra.getGeceYarisi()));
-            addSimpleRow(extraContainer, "Teheccud (Seher)", PrayerTimes.formatMinutes(extra.getTeheccud()));
-            addSimpleRow(extraContainer, "Gunduz / Gece Suresi",
+            addSimpleRow(extraContainer, "İşrak", PrayerTimes.formatMinutes(extra.getIsrak()));
+            addSimpleRow(extraContainer, "Duha (Kuşluk)", PrayerTimes.formatMinutes(extra.getDuha()));
+            addSimpleRow(extraContainer, "Zeval (Öğle Kerahati)", PrayerTimes.formatMinutes(extra.getZeval()));
+            addSimpleRow(extraContainer, "İsfirar-ı Şems (Akşam Kerahati)", PrayerTimes.formatMinutes(extra.getIsfirar()));
+            addSimpleRow(extraContainer, "Gece Yarısı", PrayerTimes.formatMinutes(extra.getGeceYarisi()));
+            addSimpleRow(extraContainer, "Teheccüd (Seher)", PrayerTimes.formatMinutes(extra.getTeheccud()));
+            addSimpleRow(extraContainer, "Gündüz / Gece Süresi",
                     (extra.getGunduzSuresiDk() / 60) + "s " + (extra.getGunduzSuresiDk() % 60) + "dk / "
                             + (extra.getGeceSuresiDk() / 60) + "s " + (extra.getGeceSuresiDk() % 60) + "dk");
         }
     }
 
+    private PrayerTimes resolveActiveTimes(PrayerComparison cmp, ViewMode mode) {
+        if (mode == ViewMode.DIYANET_ONLY || mode == ViewMode.COMPARISON) {
+            if (cmp.getDiyanet() != null) {
+                return cmp.getDiyanet();
+            }
+        }
+        return cmp.getMathematical();
+    }
+
+    private PrayerTimes.PrayerType findNextPrayerType(PrayerComparison cmp, ViewMode mode, Calendar now) {
+        if (cmp == null) {
+            return null;
+        }
+        PrayerTimes active = resolveActiveTimes(cmp, mode);
+        int nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        PrayerTimes.PrayerType[] order = {
+                PrayerTimes.PrayerType.IMSAK,
+                PrayerTimes.PrayerType.GUNES,
+                PrayerTimes.PrayerType.OGLE,
+                PrayerTimes.PrayerType.IKINDI,
+                PrayerTimes.PrayerType.AKSAM,
+                PrayerTimes.PrayerType.YATSI
+        };
+        for (PrayerTimes.PrayerType t : order) {
+            if (active.getTime(t) > nowMin) {
+                return t;
+            }
+        }
+        return PrayerTimes.PrayerType.IMSAK;
+    }
+
+    private void updateCountdownText() {
+        if (lastComparison == null) {
+            return;
+        }
+        Calendar now = Calendar.getInstance();
+        int nowSec = now.get(Calendar.HOUR_OF_DAY) * 3600
+                + now.get(Calendar.MINUTE) * 60
+                + now.get(Calendar.SECOND);
+        PrayerTimes active = resolveActiveTimes(lastComparison, lastMode);
+
+        PrayerTimes.PrayerType[] order = {
+                PrayerTimes.PrayerType.IMSAK,
+                PrayerTimes.PrayerType.GUNES,
+                PrayerTimes.PrayerType.OGLE,
+                PrayerTimes.PrayerType.IKINDI,
+                PrayerTimes.PrayerType.AKSAM,
+                PrayerTimes.PrayerType.YATSI
+        };
+        String[] names = {"İmsak", "Güneş", "Öğle", "İkindi", "Akşam", "Yatsı"};
+
+        int targetIdx = -1;
+        for (int i = 0; i < order.length; i++) {
+            if (active.getTime(order[i]) * 60 > nowSec) {
+                targetIdx = i;
+                break;
+            }
+        }
+
+        int diffSec;
+        String targetName;
+        String targetTimeStr;
+        if (targetIdx >= 0) {
+            targetName = names[targetIdx];
+            int targetMin = active.getTime(order[targetIdx]);
+            targetTimeStr = PrayerTimes.formatMinutes(targetMin);
+            diffSec = targetMin * 60 - nowSec;
+        } else {
+            targetName = "İmsak (yarın)";
+            int imsakMin = active.getTime(PrayerTimes.PrayerType.IMSAK);
+            targetTimeStr = PrayerTimes.formatMinutes(imsakMin);
+            diffSec = (24 * 3600 - nowSec) + imsakMin * 60;
+        }
+
+        int h = diffSec / 3600;
+        int m = (diffSec % 3600) / 60;
+        int s = diffSec % 60;
+        String rem = String.format("%02d:%02d:%02d", h, m, s);
+        countdownText.setText("Sıradaki: " + targetName + " (" + targetTimeStr + ") — Kalan: " + rem);
+    }
+
+    private void addTableHeader(ViewMode mode) {
+        LinearLayout row = createRowContainer(Color.parseColor("#E2E8F0"));
+        if (mode == ViewMode.COMPARISON) {
+            row.addView(createCell("Vakit", 1.2f, Gravity.START, true, Color.parseColor("#1E293B")));
+            row.addView(createCell("Mat", 1.0f, Gravity.CENTER_HORIZONTAL, true, Color.parseColor("#1E293B")));
+            row.addView(createCell("Diy", 1.0f, Gravity.CENTER_HORIZONTAL, true, Color.parseColor("#1E293B")));
+            row.addView(createCell("Fark", 0.9f, Gravity.END, true, Color.parseColor("#1E293B")));
+        } else if (mode == ViewMode.MATHEMATICAL_ONLY) {
+            row.addView(createCell("Vakit", 1.0f, Gravity.START, true, Color.parseColor("#1E293B")));
+            row.addView(createCell("Mat", 1.0f, Gravity.END, true, Color.parseColor("#1E293B")));
+        } else {
+            row.addView(createCell("Vakit", 1.0f, Gravity.START, true, Color.parseColor("#1E293B")));
+            row.addView(createCell("Diy", 1.0f, Gravity.END, true, Color.parseColor("#1E293B")));
+        }
+        timesContainer.addView(row);
+    }
+
     private void addPrayerRow(String label, PrayerTimes.PrayerType type,
-                              PrayerComparison cmp, ViewMode mode) {
-        String value;
+                              PrayerComparison cmp, ViewMode mode, boolean isNext) {
+        int bgColor = isNext ? Color.parseColor("#EEF6FF") : Color.WHITE;
+        int textColor = isNext ? Color.parseColor("#0F4C81") : Color.parseColor("#111827");
+        LinearLayout row = createRowContainer(bgColor);
+
         String mathStr = PrayerTimes.formatMinutes(cmp.getMathematical().getTime(type));
         String diyStr = cmp.getDiyanet() != null
                 ? PrayerTimes.formatMinutes(cmp.getDiyanet().getTime(type))
                 : "--:--";
 
-        if (mode == ViewMode.MATHEMATICAL_ONLY) {
-            value = mathStr;
-        } else if (mode == ViewMode.DIYANET_ONLY) {
-            value = diyStr;
+        if (mode == ViewMode.COMPARISON) {
+            String diffStr = cmp.hasBoth() ? cmp.formatDifference(type) : "-";
+            row.addView(createCell(label, 1.2f, Gravity.START, true, textColor));
+            row.addView(createCell(mathStr, 1.0f, Gravity.CENTER_HORIZONTAL, isNext, textColor));
+            row.addView(createCell(diyStr, 1.0f, Gravity.CENTER_HORIZONTAL, isNext, textColor));
+            row.addView(createCell(diffStr, 0.9f, Gravity.END, isNext, Color.parseColor("#475569")));
+        } else if (mode == ViewMode.MATHEMATICAL_ONLY) {
+            row.addView(createCell(label, 1.0f, Gravity.START, true, textColor));
+            row.addView(createCell(mathStr, 1.0f, Gravity.END, isNext, textColor));
         } else {
-            String diff = cmp.hasBoth() ? " (" + cmp.formatDifference(type) + ")" : " (Diyanet verisi yok)";
-            value = "Mat: " + mathStr + "  |  Diy: " + diyStr + diff;
+            row.addView(createCell(label, 1.0f, Gravity.START, true, textColor));
+            row.addView(createCell(diyStr, 1.0f, Gravity.END, isNext, textColor));
         }
-        addSimpleRow(timesContainer, label, value);
+        timesContainer.addView(row);
+    }
+
+    private LinearLayout createRowContainer(int bgColor) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setBackgroundColor(bgColor);
+        row.setPadding(24, 20, 24, 20);
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        rowLp.setMargins(0, 0, 0, 8);
+        row.setLayoutParams(rowLp);
+        return row;
+    }
+
+    private TextView createCell(String text, float weight, int gravity, boolean bold, int color) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextSize(15);
+        tv.setGravity(gravity);
+        tv.setTextColor(color);
+        if (bold) {
+            tv.setTypeface(null, Typeface.BOLD);
+        }
+        tv.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight));
+        return tv;
     }
 
     private void addSimpleRow(LinearLayout target, String label, String value) {
@@ -283,13 +462,13 @@ public class MainActivity extends Activity {
                 return "Sadece Diyanet";
             case COMPARISON:
             default:
-                return "Karsilastirma (Mat + Diyanet)";
+                return "Karşılaştırma";
         }
     }
 
     private void syncDiyanet() {
         syncButton.setEnabled(false);
-        syncButton.setText("Diyanet verileri cekiliyor...");
+        syncButton.setText("Diyanet verileri çekiliyor...");
         final String districtId = prefs.getSelectedDistrictId();
         new Thread(new Runnable() {
             @Override
@@ -299,10 +478,10 @@ public class MainActivity extends Activity {
                     @Override
                     public void run() {
                         syncButton.setEnabled(true);
-                        syncButton.setText("Diyanet Vakitlerini Cek / Guncelle");
+                        syncButton.setText("Diyanet Vakitlerini Çek / Güncelle");
                         Toast.makeText(
                                 MainActivity.this,
-                                ok ? "Diyanet vakitleri guncellendi." : "Diyanet verisi alinamadi.",
+                                ok ? "Diyanet vakitleri güncellendi." : "Diyanet verisi alınamadı.",
                                 Toast.LENGTH_SHORT
                         ).show();
                         refreshTimes();

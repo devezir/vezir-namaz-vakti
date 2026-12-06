@@ -1,7 +1,10 @@
 package com.vezir.namazvakti.ui.settings;
 
 import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -15,9 +18,10 @@ import android.widget.Toast;
 import com.vezir.namazvakti.data.local.AppPrefs;
 import com.vezir.namazvakti.domain.model.LocationCoord;
 import com.vezir.namazvakti.domain.model.ViewMode;
+import com.vezir.namazvakti.ui.common.UiInsetsHelper;
 
 /**
- * Ayarlar ekrani: Gorunum modu, Ek vakitler (Evet/Hayir) ve manuel il/ilce secimi.
+ * Ayarlar ekranı: Görünüm modu, Ek vakitler (Evet/Hayır) ve manuel il/ilçe seçimi.
  */
 public class SettingsActivity extends Activity {
 
@@ -30,20 +34,25 @@ public class SettingsActivity extends Activity {
         prefs = new AppPrefs(this);
 
         ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(Color.parseColor("#F5F6F8"));
+        UiInsetsHelper.applySystemBarInsets(scroll);
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(32, 32, 32, 32);
 
         TextView modeTitle = new TextView(this);
-        modeTitle.setText("Vakit Gorunum Modu");
+        modeTitle.setText("Vakit Görünüm Modu");
         modeTitle.setTextSize(16);
+        modeTitle.setTypeface(null, Typeface.BOLD);
+        modeTitle.setPadding(0, 0, 0, 8);
         root.addView(modeTitle);
 
         final RadioGroup modeGroup = new RadioGroup(this);
         final RadioButton rbComp = new RadioButton(this);
-        rbComp.setText("Ikisi Birden (Matematiksel + Diyanet Fark)");
+        rbComp.setText("İkisi Birden (Matematiksel + Diyanet Fark)");
         final RadioButton rbMath = new RadioButton(this);
-        rbMath.setText("Sadece Matematiksel (MWL 18/17)");
+        rbMath.setText("Sadece Matematiksel (MWL 18°/17°)");
         final RadioButton rbDiy = new RadioButton(this);
         rbDiy.setText("Sadece Diyanet");
 
@@ -62,34 +71,47 @@ public class SettingsActivity extends Activity {
         root.addView(modeGroup);
 
         final CheckBox extraCheck = new CheckBox(this);
-        extraCheck.setText("Ek Vakitleri Goster (Israk, Duha, Zeval, Teheccud, Hicri)");
+        extraCheck.setText("Ek Vakitleri Göster (İşrak, Duha, Zeval, Teheccüd, Hicri)");
         extraCheck.setChecked(prefs.isShowExtraTimes());
         extraCheck.setPadding(0, 24, 0, 24);
         root.addView(extraCheck);
 
         TextView locTitle = new TextView(this);
-        locTitle.setText("Manuel Il / Ilce & Diyanet Ilce Kodu");
+        locTitle.setText("Manuel İl / İlçe & Diyanet İlçe Kodu");
         locTitle.setTextSize(16);
+        locTitle.setTypeface(null, Typeface.BOLD);
+        locTitle.setPadding(0, 8, 0, 12);
         root.addView(locTitle);
 
         LocationCoord saved = prefs.getSavedLocation(3.0);
+
+        addFieldLabel(root, "İl");
         final EditText cityEdit = new EditText(this);
-        cityEdit.setHint("Il (or. Istanbul)");
+        cityEdit.setHint("Örn: İstanbul");
         cityEdit.setText(saved.getCityName());
         root.addView(cityEdit);
 
+        addFieldLabel(root, "İlçe");
         final EditText districtEdit = new EditText(this);
-        districtEdit.setHint("Ilce (or. Fatih)");
+        districtEdit.setHint("Örn: Fatih");
         districtEdit.setText(saved.getDistrictName());
         root.addView(districtEdit);
 
+        addFieldLabel(root, "Diyanet İlçe Kodu (Örn: İstanbul/Merkez = 9541)");
         final EditText districtIdEdit = new EditText(this);
-        districtIdEdit.setHint("Diyanet Ilce ID (or. 9541)");
+        districtIdEdit.setHint("Örn: 9541");
+        districtIdEdit.setInputType(InputType.TYPE_CLASS_NUMBER);
         districtIdEdit.setText(prefs.getSelectedDistrictId());
         root.addView(districtIdEdit);
 
         Button saveBtn = new Button(this);
         saveBtn.setText("Kaydet");
+        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        btnLp.setMargins(0, 24, 0, 0);
+        saveBtn.setLayoutParams(btnLp);
         saveBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -114,5 +136,15 @@ public class SettingsActivity extends Activity {
 
         scroll.addView(root);
         setContentView(scroll);
+    }
+
+    private void addFieldLabel(LinearLayout root, String label) {
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextSize(13);
+        tv.setTypeface(null, Typeface.BOLD);
+        tv.setTextColor(Color.parseColor("#334155"));
+        tv.setPadding(0, 12, 0, 2);
+        root.addView(tv);
     }
 }
