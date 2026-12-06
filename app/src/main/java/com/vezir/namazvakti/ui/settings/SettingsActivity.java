@@ -10,6 +10,7 @@ import android.text.InputType;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
@@ -98,22 +99,55 @@ public class SettingsActivity extends Activity {
         }
         root.addView(primaryGroup);
 
+        final Runnable syncPrimaryLock = new Runnable() {
+            @Override
+            public void run() {
+                boolean isComp = rbComp.isChecked();
+                if (rbMath.isChecked()) {
+                    rbPrimaryMath.setChecked(true);
+                } else if (rbDiy.isChecked()) {
+                    rbPrimaryDiy.setChecked(true);
+                }
+                rbPrimaryDiy.setEnabled(isComp);
+                rbPrimaryMath.setEnabled(isComp);
+            }
+        };
+        syncPrimaryLock.run();
+
         modeGroup.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(RadioGroup group, int checkedId) {
-                if (checkedId == rbMath.getId()) {
-                    rbPrimaryMath.setChecked(true);
-                } else if (checkedId == rbDiy.getId()) {
-                    rbPrimaryDiy.setChecked(true);
-                }
+                syncPrimaryLock.run();
             }
         });
 
         final CheckBox extraCheck = new CheckBox(this);
-        extraCheck.setText("Ek Vakitleri Göster (İşrak, Duha, Zeval, Teheccüd, Hicri)");
+        extraCheck.setText("Ek Vakitleri Göster");
         extraCheck.setChecked(prefs.isShowExtraTimes());
-        extraCheck.setPadding(0, 24, 0, 20);
+        extraCheck.setPadding(0, 24, 0, 8);
         root.addView(extraCheck);
+
+        final LinearLayout extraSubContainer = new LinearLayout(this);
+        extraSubContainer.setOrientation(LinearLayout.VERTICAL);
+        extraSubContainer.setPadding(48, 0, 0, 16);
+        final AppPrefs.ExtraItem[] extraItems = AppPrefs.ExtraItem.values();
+        final CheckBox[] extraItemChecks = new CheckBox[extraItems.length];
+        for (int i = 0; i < extraItems.length; i++) {
+            CheckBox cb = new CheckBox(this);
+            cb.setText(extraItems[i].label);
+            cb.setChecked(prefs.isExtraItemEnabled(extraItems[i]));
+            extraItemChecks[i] = cb;
+            extraSubContainer.addView(cb);
+        }
+        extraSubContainer.setVisibility(extraCheck.isChecked() ? View.VISIBLE : View.GONE);
+        root.addView(extraSubContainer);
+
+        extraCheck.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                extraSubContainer.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+            }
+        });
 
         TextView locModeTitle = new TextView(this);
         locModeTitle.setText("Konum Modu");
@@ -186,6 +220,9 @@ public class SettingsActivity extends Activity {
                         ? PrimarySource.MATHEMATICAL
                         : PrimarySource.DIYANET);
                 prefs.setShowExtraTimes(extraCheck.isChecked());
+                for (int i = 0; i < extraItems.length; i++) {
+                    prefs.setExtraItemEnabled(extraItems[i], extraItemChecks[i].isChecked());
+                }
 
                 boolean autoLoc = rbLocAuto.isChecked();
                 prefs.setAutoLocation(autoLoc);

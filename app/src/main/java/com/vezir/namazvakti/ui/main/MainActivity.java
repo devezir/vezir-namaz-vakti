@@ -297,26 +297,51 @@ public class MainActivity extends Activity {
 
         extraContainer.removeAllViews();
         if (prefs.isShowExtraTimes()) {
-            PrayerTimes base = PrayerSourceResolver.resolveActiveTimes(cmp, mode, primary);
-            ExtraTimes extra = extraCalculator.calculate(base);
+            boolean anyEnabled = false;
+            for (AppPrefs.ExtraItem item : AppPrefs.ExtraItem.values()) {
+                if (prefs.isExtraItemEnabled(item)) {
+                    anyEnabled = true;
+                    break;
+                }
+            }
+            if (anyEnabled) {
+                PrayerTimes base = PrayerSourceResolver.resolveActiveTimes(cmp, mode, primary);
+                ExtraTimes extra = extraCalculator.calculate(base);
 
-            TextView title = new TextView(this);
-            title.setText("Ek Vakitler & Takvim");
-            title.setTypeface(null, Typeface.BOLD);
-            title.setTextSize(16);
-            title.setPadding(0, 0, 0, 12);
-            extraContainer.addView(title);
+                TextView title = new TextView(this);
+                title.setText("Ek Vakitler & Takvim");
+                title.setTypeface(null, Typeface.BOLD);
+                title.setTextSize(16);
+                title.setPadding(0, 0, 0, 12);
+                extraContainer.addView(title);
 
-            addSimpleRow(extraContainer, "Hicri Tarih", extra.getHicriTarih());
-            addSimpleRow(extraContainer, "İşrak", PrayerTimes.formatMinutes(extra.getIsrak()));
-            addSimpleRow(extraContainer, "Duha (Kuşluk)", PrayerTimes.formatMinutes(extra.getDuha()));
-            addSimpleRow(extraContainer, "Zeval (Öğle Kerahati)", PrayerTimes.formatMinutes(extra.getZeval()));
-            addSimpleRow(extraContainer, "İsfirar-ı Şems (Akşam Kerahati)", PrayerTimes.formatMinutes(extra.getIsfirar()));
-            addSimpleRow(extraContainer, "Gece Yarısı", PrayerTimes.formatMinutes(extra.getGeceYarisi()));
-            addSimpleRow(extraContainer, "Teheccüd (Seher)", PrayerTimes.formatMinutes(extra.getTeheccud()));
-            addSimpleRow(extraContainer, "Gündüz / Gece Süresi",
-                    (extra.getGunduzSuresiDk() / 60) + "s " + (extra.getGunduzSuresiDk() % 60) + "dk / "
-                            + (extra.getGeceSuresiDk() / 60) + "s " + (extra.getGeceSuresiDk() % 60) + "dk");
+                if (prefs.isExtraItemEnabled(AppPrefs.ExtraItem.HIJRI)) {
+                    addSimpleRow(extraContainer, "Hicri Tarih", extra.getHicriTarih());
+                }
+                if (prefs.isExtraItemEnabled(AppPrefs.ExtraItem.ISRAK)) {
+                    addSimpleRow(extraContainer, "İşrak", PrayerTimes.formatMinutes(extra.getIsrak()));
+                }
+                if (prefs.isExtraItemEnabled(AppPrefs.ExtraItem.DUHA)) {
+                    addSimpleRow(extraContainer, "Duha (Kuşluk)", PrayerTimes.formatMinutes(extra.getDuha()));
+                }
+                if (prefs.isExtraItemEnabled(AppPrefs.ExtraItem.ZEVAL)) {
+                    addSimpleRow(extraContainer, "Zeval (Öğle Kerahati)", PrayerTimes.formatMinutes(extra.getZeval()));
+                }
+                if (prefs.isExtraItemEnabled(AppPrefs.ExtraItem.ISFIRAR)) {
+                    addSimpleRow(extraContainer, "İsfirar-ı Şems (Akşam Kerahati)", PrayerTimes.formatMinutes(extra.getIsfirar()));
+                }
+                if (prefs.isExtraItemEnabled(AppPrefs.ExtraItem.MIDNIGHT)) {
+                    addSimpleRow(extraContainer, "Gece Yarısı", PrayerTimes.formatMinutes(extra.getGeceYarisi()));
+                }
+                if (prefs.isExtraItemEnabled(AppPrefs.ExtraItem.TEHECCUD)) {
+                    addSimpleRow(extraContainer, "Teheccüd (Seher)", PrayerTimes.formatMinutes(extra.getTeheccud()));
+                }
+                if (prefs.isExtraItemEnabled(AppPrefs.ExtraItem.DURATION)) {
+                    addSimpleRow(extraContainer, "Gündüz / Gece Süresi",
+                            (extra.getGunduzSuresiDk() / 60) + "s " + (extra.getGunduzSuresiDk() % 60) + "dk / "
+                                    + (extra.getGeceSuresiDk() / 60) + "s " + (extra.getGeceSuresiDk() % 60) + "dk");
+                }
+            }
         }
     }
 
