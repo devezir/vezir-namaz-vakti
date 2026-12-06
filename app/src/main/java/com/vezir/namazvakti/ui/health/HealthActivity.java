@@ -11,6 +11,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 import com.vezir.namazvakti.data.PrayerRepositoryImpl;
 import com.vezir.namazvakti.data.local.AppPrefs;
 import com.vezir.namazvakti.data.local.PrayerDbHelper;
@@ -34,6 +35,8 @@ public class HealthActivity extends Activity {
     private static final int REQ_LOCATION = 201;
     private static final int REQ_NOTIFICATIONS = 202;
 
+    private AppPrefs prefs;
+    private PrayerRepositoryImpl repo;
     private HealthChecker checker;
     private LinearLayout container;
 
@@ -42,9 +45,9 @@ public class HealthActivity extends Activity {
         super.onCreate(savedInstanceState);
         setTitle("Uygulama Sağlığı");
 
-        AppPrefs prefs = new AppPrefs(this);
+        prefs = new AppPrefs(this);
         CoarseLocationProvider loc = new CoarseLocationProvider(this);
-        PrayerRepositoryImpl repo = new PrayerRepositoryImpl(
+        repo = new PrayerRepositoryImpl(
                 new AstronomicalCalculator(),
                 new PrayerDbHelper(this),
                 new DiyanetHttpClient(new DiyanetJsonParser()),
@@ -114,43 +117,82 @@ public class HealthActivity extends Activity {
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        if (Build.VERSION.SDK_INT >= 33
-                                && shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
-                            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS);
-                        } else if (Build.VERSION.SDK_INT >= 33
-                                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS);
-                        } else {
-                            NotificationCompat.openNotificationSettings(HealthActivity.this);
+                        if (Build.VERSION.SDK_INT >= 33) {
+                            boolean shouldAsk = !prefs.wasNotificationPermissionAsked()
+                                    || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS);
+                            if (shouldAsk && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                prefs.setNotificationPermissionAsked(true);
+                                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS);
+                                return;
+                            }
                         }
+                        NotificationCompat.openNotificationSettings(HealthActivity.this);
                     }
                 }
         );
 
-        addCard(
-                "4. Yaklaşık Konum İzni",
-                s.isCoarseLocationGranted(),
-                "Bulunduğunuz bölgeye göre matematiksel vakit hesaplamak için yalnızca kaba konum kullanılır. "
-                        + "GPS (tam konum) istenmez; izin vermezseniz Ayarlar'dan manuel şehir seçebilirsiniz.",
-                s.isCoarseLocationGranted() ? null : "Konum İzni Ver",
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        if (Build.VERSION.SDK_INT >= 23) {
-                            requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
+        if (!prefs.isAutoLocation()) {
+            addCard(
+                    "4. Konum Modu: Manuel (İzin gerekmiyor)",
+                    true,
+                    "Ayarlar'da Manuel Konum seçili olduğu için yaklaşık konum iznine ihtiyaç yoktur. "
+                            + "Vakitler seçtiğiniz il koordinatına göre hesaplanır.",
+                    null,
+                    null
+            );
+        } else {
+            addCard(
+                    "4. Yaklaşık Konum İzni",
+                    s.isCoarseLocationGranted(),
+                    "Bulunduğunuz bölgeye göre matematiksel vakit hesaplamak için yalnızca kaba konum kullanılır. "
+                            + "GPS (tam konum) istenmez; izin vermezseniz Ayarlar'dan manuel şehir seçebilirsiniz.",
+                    s.isCoarseLocationGranted() ? null : "Konum İzni Ver",
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            if (Build.VERSION.SDK_INT >= 23) {
+                                requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
+                            }
                         }
                     }
-                }
-        );
+            );
+        }
 
+        String lastDate = repo.getLastCachedDiyanetDateFormatted();
+        String diyanetWhy = "Çekilen Diyanet vakitleri cihazda saklanır (kalan veri 7 günün altına indiğinde otomatik yenilenir).";
+        if (lastDate != null) {
+            diyanetWhy += "\nSon geçerlilik tarihi: " + lastDate;
+        }
         addCard(
                 "5. Çevrimdışı Diyanet Verisi (" + s.getCachedDiyanetDays() + " gün hazır)",
                 s.getCachedDiyanetDays() > 0,
-                "Çekilen Diyanet vakitleri cihazda saklanır. İnternetiniz kesilse bile kayıtlı günler boyunca "
-                        + "Diyanet vakitlerini ve karşılaştırma farkını görebilirsiniz.",
-                null,
-                null
+                diyanetWhy,
+                "Şimdi Güncelle",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(final View v) {
+                        v.setEnabled(false);
+                        new Thread(new Runnable() {
+                            @Override
+                            public void run() {
+                                final boolean ok = repo.syncDiyanetTimes(prefs.getSelectedDistrictId());
+                                runOnUiThread(new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        v.setEnabled(true);
+                                        Toast.makeText(
+                                                HealthActivity.this,
+                                                ok ? "Diyanet vakitleri güncellendi." : "Diyanet verisi alınamadı.",
+                                                Toast.LENGTH_SHORT
+                                        ).show();
+                                        renderHealth();
+                                    }
+                                });
+                            }
+                        }).start();
+                    }
+                }
         );
 
         if (s.isLegacyTlsUnsupported()) {

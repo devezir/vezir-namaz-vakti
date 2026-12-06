@@ -16,6 +16,7 @@ public class AppPrefs {
     private static final String KEY_AUTO_LOCATION = "auto_location";
     private static final String KEY_SHOW_EXTRA_TIMES = "show_extra_times";
     private static final String KEY_EXTRA_PREFIX = "extra_item_";
+    private static final String KEY_NOTIF_ASKED = "notif_perm_asked";
     private static final String KEY_DISTRICT_ID = "district_id";
     private static final String KEY_CITY_NAME = "city_name";
     private static final String KEY_DISTRICT_NAME = "district_name";
@@ -94,6 +95,14 @@ public class AppPrefs {
 
     public void setExtraItemEnabled(ExtraItem item, boolean enabled) {
         prefs.edit().putBoolean(KEY_EXTRA_PREFIX + item.name(), enabled).commit();
+    }
+
+    public boolean wasNotificationPermissionAsked() {
+        return prefs.getBoolean(KEY_NOTIF_ASKED, false);
+    }
+
+    public void setNotificationPermissionAsked(boolean asked) {
+        prefs.edit().putBoolean(KEY_NOTIF_ASKED, asked).commit();
     }
 
     public String getSelectedDistrictId() {

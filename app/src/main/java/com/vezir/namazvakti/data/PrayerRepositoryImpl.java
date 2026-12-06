@@ -53,6 +53,21 @@ public class PrayerRepositoryImpl implements PrayerRepository {
         return dbHelper.getCachedDaysFromDate(prefs.getSelectedDistrictId(), todayKey);
     }
 
+    public String getLastCachedDiyanetDateFormatted() {
+        Calendar cal = Calendar.getInstance();
+        String todayKey = PrayerDbHelper.formatDateKey(
+                cal.get(Calendar.YEAR),
+                cal.get(Calendar.MONTH) + 1,
+                cal.get(Calendar.DAY_OF_MONTH)
+        );
+        String raw = dbHelper.getLastCachedDateFromDate(prefs.getSelectedDistrictId(), todayKey);
+        if (raw == null || raw.length() != 10) {
+            return null;
+        }
+        // YYYY-MM-DD -> DD.MM.YYYY
+        return raw.substring(8, 10) + "." + raw.substring(5, 7) + "." + raw.substring(0, 4);
+    }
+
     @Override
     public boolean syncDiyanetTimes(String districtId) {
         try {

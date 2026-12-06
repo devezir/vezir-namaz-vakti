@@ -32,6 +32,7 @@ import com.vezir.namazvakti.domain.model.PrayerComparison;
 import com.vezir.namazvakti.domain.model.PrayerTimes;
 import com.vezir.namazvakti.domain.model.PrimarySource;
 import com.vezir.namazvakti.domain.model.ViewMode;
+import com.vezir.namazvakti.platform.compat.AlarmCompat;
 import com.vezir.namazvakti.platform.receiver.BootCompletedReceiver;
 import com.vezir.namazvakti.ui.common.UiInsetsHelper;
 import com.vezir.namazvakti.ui.health.HealthActivity;
@@ -54,6 +55,7 @@ public class MainActivity extends Activity {
 
     private TextView headerText;
     private TextView countdownText;
+    private TextView alarmWarningText;
     private LinearLayout timesContainer;
     private LinearLayout extraContainer;
     private Button syncButton;
@@ -63,6 +65,7 @@ public class MainActivity extends Activity {
     private ViewMode lastMode = ViewMode.COMPARISON;
     private PrimarySource lastPrimary = PrimarySource.DIYANET;
     private boolean autoLocationResolvedThisSession = false;
+    private boolean autoDiyanetRefreshedThisSession = false;
 
     private final Runnable countdownTick = new Runnable() {
         @Override
@@ -95,6 +98,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         refreshTimes();
+        autoRefreshDiyanetIfLow();
         BootCompletedReceiver.scheduleNextPrayerAlarm(this);
         countdownHandler.removeCallbacks(countdownTick);
         countdownHandler.post(countdownTick);
@@ -132,9 +136,30 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        cdLp.setMargins(0, 0, 0, 20);
+        cdLp.setMargins(0, 0, 0, 12);
         countdownText.setLayoutParams(cdLp);
         root.addView(countdownText);
+
+        alarmWarningText = new TextView(this);
+        alarmWarningText.setText("Tam zamanlı alarm izni kapalı — Vakit bildirimleri gecikebilir (Açmak için dokunun)");
+        alarmWarningText.setTextSize(13);
+        alarmWarningText.setTypeface(null, Typeface.BOLD);
+        alarmWarningText.setTextColor(Color.parseColor("#856404"));
+        alarmWarningText.setBackgroundColor(Color.parseColor("#FFF3CD"));
+        alarmWarningText.setPadding(24, 14, 24, 14);
+        LinearLayout.LayoutParams warnLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        warnLp.setMargins(0, 0, 0, 16);
+        alarmWarningText.setLayoutParams(warnLp);
+        alarmWarningText.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, HealthActivity.class));
+            }
+        });
+        root.addView(alarmWarningText);
 
         timesContainer = new LinearLayout(this);
         timesContainer.setOrientation(LinearLayout.VERTICAL);
@@ -276,6 +301,9 @@ public class MainActivity extends Activity {
         headerText.setText(locLabel + " (" + locModeStr + ") — " + dateStr
                 + "\nMod: " + formatModeLabel(mode) + "  |  Esas: " + primaryStr);
         updateCountdownText();
+        if (alarmWarningText != null) {
+            alarmWarningText.setVisibility(AlarmCompat.canScheduleExactAlarms(this) ? View.GONE : View.VISIBLE);
+        }
 
         timesContainer.removeAllViews();
         addTableHeader(mode);
@@ -530,6 +558,32 @@ public class MainActivity extends Activity {
             default:
                 return "Karşılaştırma";
         }
+    }
+
+    private void autoRefreshDiyanetIfLow() {
+        if (autoDiyanetRefreshedThisSession) {
+            return;
+        }
+        autoDiyanetRefreshedThisSession = true;
+        if (repository.getCachedDiyanetDaysCount() >= 7) {
+            return;
+        }
+        final String districtId = prefs.getSelectedDistrictId();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final boolean ok = repository.syncDiyanetTimes(districtId);
+                if (ok) {
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            refreshTimes();
+                            BootCompletedReceiver.scheduleNextPrayerAlarm(MainActivity.this);
+                        }
+                    });
+                }
+            }
+        }).start();
     }
 
     private void syncDiyanet() {

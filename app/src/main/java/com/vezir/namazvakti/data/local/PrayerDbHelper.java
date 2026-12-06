@@ -108,4 +108,20 @@ public class PrayerDbHelper extends SQLiteOpenHelper {
             c.close();
         }
     }
+
+    public String getLastCachedDateFromDate(String districtId, String fromDateKey) {
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor c = db.rawQuery(
+                "SELECT MAX(date_key) FROM " + TABLE_DIYANET + " WHERE district_id = ? AND date_key >= ?",
+                new String[]{districtId, fromDateKey}
+        );
+        try {
+            if (c.moveToFirst()) {
+                return c.getString(0);
+            }
+            return null;
+        } finally {
+            c.close();
+        }
+    }
 }
