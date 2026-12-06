@@ -92,6 +92,17 @@ public class NotificationRuleStore {
         saveRules(rules);
     }
 
+    public void updateRule(NotificationRule updated) {
+        List<NotificationRule> rules = getRules();
+        for (int i = 0; i < rules.size(); i++) {
+            if (rules.get(i).getId().equals(updated.getId())) {
+                rules.set(i, updated);
+                break;
+            }
+        }
+        saveRules(rules);
+    }
+
     public void deleteRule(String id) {
         List<NotificationRule> rules = getRules();
         for (int i = rules.size() - 1; i >= 0; i--) {

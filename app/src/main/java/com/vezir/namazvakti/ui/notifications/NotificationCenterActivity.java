@@ -1,8 +1,6 @@
 package com.vezir.namazvakti.ui.notifications;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.DialogInterface;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -28,13 +26,16 @@ import java.util.UUID;
 
 /**
  * Kural tabanli Bildirim ve Alarm Merkezi.
- * Varsayilan olarak 0 kural ile baslar; kullanici istedigi kadar kural ekleyebilir.
+ * Ekleme ve duzenleme ayni sayfa ici acilir (accordion) formu paylasir (pop-up yok).
  */
 public class NotificationCenterActivity extends Activity {
 
     private NotificationRuleStore store;
+    private LinearLayout addFormContainer;
     private LinearLayout listContainer;
     private Button quickStartBtn;
+    private boolean addFormOpen = false;
+    private String editingRuleId = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -55,10 +56,18 @@ public class NotificationCenterActivity extends Activity {
         addBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                showAddRuleDialog();
+                addFormOpen = !addFormOpen;
+                if (addFormOpen) {
+                    editingRuleId = null;
+                }
+                renderAll();
             }
         });
         root.addView(addBtn);
+
+        addFormContainer = new LinearLayout(this);
+        addFormContainer.setOrientation(LinearLayout.VERTICAL);
+        root.addView(addFormContainer);
 
         quickStartBtn = new Button(this);
         quickStartBtn.setText("Hızlı Başlangıç: 6 Vakit Tam Vaktinde Bildirim Ekle");
@@ -69,7 +78,7 @@ public class NotificationCenterActivity extends Activity {
                 BootCompletedReceiver.scheduleNextPrayerAlarm(NotificationCenterActivity.this);
                 Toast.makeText(NotificationCenterActivity.this,
                         "6 vakit için standart bildirim kuralları eklendi.", Toast.LENGTH_SHORT).show();
-                renderRules();
+                renderAll();
             }
         });
         root.addView(quickStartBtn);
@@ -86,7 +95,28 @@ public class NotificationCenterActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        renderAll();
+    }
+
+    private void renderAll() {
+        renderAddForm();
         renderRules();
+    }
+
+    private void renderAddForm() {
+        addFormContainer.removeAllViews();
+        if (!addFormOpen) {
+            addFormContainer.setVisibility(View.GONE);
+            return;
+        }
+        addFormContainer.setVisibility(View.VISIBLE);
+        addFormContainer.addView(buildInlineRuleForm(null, new Runnable() {
+            @Override
+            public void run() {
+                addFormOpen = false;
+                renderAll();
+            }
+        }));
     }
 
     private void renderRules() {
@@ -150,51 +180,114 @@ public class NotificationCenterActivity extends Activity {
             });
             actions.addView(activeCb);
 
+            final boolean isEditingThis = rule.getId().equals(editingRuleId);
+            Button editBtn = new Button(this);
+            editBtn.setText(isEditingThis ? "Kapat" : "Düzenle");
+            editBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (isEditingThis) {
+                        editingRuleId = null;
+                    } else {
+                        editingRuleId = rule.getId();
+                        addFormOpen = false;
+                    }
+                    renderAll();
+                }
+            });
+            actions.addView(editBtn);
+
             Button delBtn = new Button(this);
             delBtn.setText("Sil");
             delBtn.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    if (rule.getId().equals(editingRuleId)) {
+                        editingRuleId = null;
+                    }
                     store.deleteRule(rule.getId());
                     BootCompletedReceiver.scheduleNextPrayerAlarm(NotificationCenterActivity.this);
-                    renderRules();
+                    renderAll();
                 }
             });
             actions.addView(delBtn);
 
             card.addView(actions);
+
+            if (isEditingThis) {
+                card.addView(buildInlineRuleForm(rule, new Runnable() {
+                    @Override
+                    public void run() {
+                        editingRuleId = null;
+                        renderAll();
+                    }
+                }));
+            }
+
             listContainer.addView(card);
         }
     }
 
-    private void showAddRuleDialog() {
+    /**
+     * Ekleme (existingRule == null) ve Duzenleme (existingRule != null) icin ortak sayfa ici form.
+     */
+    private View buildInlineRuleForm(final NotificationRule existingRule, final Runnable onCancel) {
+        final boolean isEdit = (existingRule != null);
+
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(40, 24, 40, 16);
+        form.setBackgroundColor(Color.parseColor("#F8FAFC"));
+        form.setPadding(24, 20, 24, 20);
+        LinearLayout.LayoutParams formLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        formLp.setMargins(0, 12, 0, 12);
+        form.setLayoutParams(formLp);
+
+        TextView header = new TextView(this);
+        header.setText(isEdit ? "Kuralı Düzenle" : "Yeni Bildirim / Alarm Kuralı");
+        header.setTextSize(15);
+        header.setTypeface(null, Typeface.BOLD);
+        header.setTextColor(Color.parseColor("#0F4C81"));
+        header.setPadding(0, 0, 0, 8);
+        form.addView(header);
 
         final NotificationRule.RuleTarget[] targets = NotificationRule.RuleTarget.values();
         String[] targetLabels = new String[targets.length];
+        int targetSel = 0;
         for (int i = 0; i < targets.length; i++) {
             targetLabels[i] = targets[i].isExtra ? "· " + targets[i].label : targets[i].label;
+            if (isEdit && targets[i] == existingRule.getTarget()) {
+                targetSel = i;
+            }
         }
         form.addView(makeLabel("Referans Vakit"));
         final Spinner targetSp = makeSpinner(targetLabels);
+        targetSp.setSelection(targetSel);
         form.addView(targetSp);
 
         final NotificationRule.TimingDirection[] timings = NotificationRule.TimingDirection.values();
         String[] timingLabels = new String[timings.length];
+        int timingSel = 0;
         for (int i = 0; i < timings.length; i++) {
             timingLabels[i] = timings[i].label;
+            if (isEdit && timings[i] == existingRule.getTiming()) {
+                timingSel = i;
+            }
         }
         form.addView(makeLabel("Zamanlama"));
         final Spinner timingSp = makeSpinner(timingLabels);
+        timingSp.setSelection(timingSel);
         form.addView(timingSp);
 
         form.addView(makeLabel("Dakika Farkı (1 – 180 dk)"));
         final EditText offsetEdit = new EditText(this);
         offsetEdit.setInputType(InputType.TYPE_CLASS_NUMBER);
-        offsetEdit.setText("10");
-        offsetEdit.setEnabled(false);
+        offsetEdit.setText(isEdit && existingRule.getOffsetMinutes() > 0
+                ? String.valueOf(existingRule.getOffsetMinutes())
+                : "10");
+        offsetEdit.setEnabled(isEdit && existingRule.getTiming() != NotificationRule.TimingDirection.EXACT);
         form.addView(offsetEdit);
 
         timingSp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -210,52 +303,89 @@ public class NotificationCenterActivity extends Activity {
 
         final NotificationRule.AlertType[] alerts = NotificationRule.AlertType.values();
         String[] alertLabels = new String[alerts.length];
+        int alertSel = 1;
         for (int i = 0; i < alerts.length; i++) {
             alertLabels[i] = alerts[i].label;
+            if (isEdit && alerts[i] == existingRule.getAlertType()) {
+                alertSel = i;
+            }
         }
         form.addView(makeLabel("Uyarı Türü"));
         final Spinner alertSp = makeSpinner(alertLabels);
-        alertSp.setSelection(1);
+        alertSp.setSelection(alertSel);
         form.addView(alertSp);
 
         final NotificationRule.DayFilter[] days = NotificationRule.DayFilter.values();
         String[] dayLabels = new String[days.length];
+        int daySel = 0;
         for (int i = 0; i < days.length; i++) {
             dayLabels[i] = days[i].label;
+            if (isEdit && days[i] == existingRule.getDayFilter()) {
+                daySel = i;
+            }
         }
         form.addView(makeLabel("Günler"));
         final Spinner daySp = makeSpinner(dayLabels);
+        daySp.setSelection(daySel);
         form.addView(daySp);
 
-        new AlertDialog.Builder(this)
-                .setTitle("Yeni Bildirim / Alarm Kuralı")
-                .setView(form)
-                .setPositiveButton("Ekle", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        NotificationRule.RuleTarget target = targets[targetSp.getSelectedItemPosition()];
-                        NotificationRule.TimingDirection timing = timings[timingSp.getSelectedItemPosition()];
-                        int offset = 0;
-                        if (timing != NotificationRule.TimingDirection.EXACT) {
-                            try {
-                                offset = Integer.parseInt(offsetEdit.getText().toString().trim());
-                            } catch (Exception e) {
-                                offset = 10;
-                            }
-                        }
-                        NotificationRule.AlertType alert = alerts[alertSp.getSelectedItemPosition()];
-                        NotificationRule.DayFilter day = days[daySp.getSelectedItemPosition()];
+        LinearLayout btnRow = new LinearLayout(this);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        btnRow.setPadding(0, 16, 0, 0);
 
-                        store.addRule(new NotificationRule(
-                                UUID.randomUUID().toString(),
-                                target, timing, offset, alert, day, true
-                        ));
-                        BootCompletedReceiver.scheduleNextPrayerAlarm(NotificationCenterActivity.this);
-                        renderRules();
+        Button cancelBtn = new Button(this);
+        cancelBtn.setText("İptal");
+        cancelBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        cancelBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                onCancel.run();
+            }
+        });
+        btnRow.addView(cancelBtn);
+
+        Button saveBtn = new Button(this);
+        saveBtn.setText(isEdit ? "Güncelle" : "Ekle");
+        saveBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        saveBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                NotificationRule.RuleTarget target = targets[targetSp.getSelectedItemPosition()];
+                NotificationRule.TimingDirection timing = timings[timingSp.getSelectedItemPosition()];
+                int offset = 0;
+                if (timing != NotificationRule.TimingDirection.EXACT) {
+                    try {
+                        offset = Integer.parseInt(offsetEdit.getText().toString().trim());
+                    } catch (Exception e) {
+                        offset = 10;
                     }
-                })
-                .setNegativeButton("İptal", null)
-                .show();
+                }
+                NotificationRule.AlertType alert = alerts[alertSp.getSelectedItemPosition()];
+                NotificationRule.DayFilter day = days[daySp.getSelectedItemPosition()];
+
+                if (isEdit) {
+                    store.updateRule(new NotificationRule(
+                            existingRule.getId(),
+                            target, timing, offset, alert, day, existingRule.isEnabled()
+                    ));
+                    editingRuleId = null;
+                    Toast.makeText(NotificationCenterActivity.this, "Kural güncellendi.", Toast.LENGTH_SHORT).show();
+                } else {
+                    store.addRule(new NotificationRule(
+                            UUID.randomUUID().toString(),
+                            target, timing, offset, alert, day, true
+                    ));
+                    addFormOpen = false;
+                    Toast.makeText(NotificationCenterActivity.this, "Kural eklendi.", Toast.LENGTH_SHORT).show();
+                }
+                BootCompletedReceiver.scheduleNextPrayerAlarm(NotificationCenterActivity.this);
+                renderAll();
+            }
+        });
+        btnRow.addView(saveBtn);
+
+        form.addView(btnRow);
+        return form;
     }
 
     private TextView makeLabel(String text) {
