@@ -164,17 +164,43 @@ public class HealthActivity extends Activity {
             );
         }
 
-        addCard(
+        addGuideCard(
                 "Cihazınıza Özel Pil Rehberi (" + s.getDeviceManufacturer() + ")",
-                true,
                 BatteryCompat.getManufacturerAdvice(s.getDeviceManufacturer()),
-                null,
-                null
+                "Otomatik Başlatma / Uygulama Ayarını Aç",
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        BatteryCompat.openAutostartOrAppSettings(HealthActivity.this);
+                    }
+                }
         );
     }
 
     private void addCard(String title, boolean ok, String why,
                          String actionLabel, View.OnClickListener action) {
+        addStyledCard(
+                (ok ? "[UYGUN] " : "[DİKKAT] ") + title,
+                ok ? Color.parseColor("#1B5E20") : Color.parseColor("#B71C1C"),
+                "Neden gerekli? " + why,
+                actionLabel,
+                action
+        );
+    }
+
+    private void addGuideCard(String title, String body,
+                              String actionLabel, View.OnClickListener action) {
+        addStyledCard(
+                "[REHBER] " + title,
+                Color.parseColor("#1E3A8A"),
+                body,
+                actionLabel,
+                action
+        );
+    }
+
+    private void addStyledCard(String fullTitle, int titleColor, String bodyText,
+                               String actionLabel, View.OnClickListener action) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackgroundColor(Color.WHITE);
@@ -188,14 +214,14 @@ public class HealthActivity extends Activity {
         card.setLayoutParams(lp);
 
         TextView titleView = new TextView(this);
-        titleView.setText((ok ? "[UYGUN] " : "[DİKKAT] ") + title);
+        titleView.setText(fullTitle);
         titleView.setTypeface(null, Typeface.BOLD);
         titleView.setTextSize(15);
-        titleView.setTextColor(ok ? Color.parseColor("#1B5E20") : Color.parseColor("#B71C1C"));
+        titleView.setTextColor(titleColor);
         card.addView(titleView);
 
         TextView whyView = new TextView(this);
-        whyView.setText("Neden gerekli? " + why);
+        whyView.setText(bodyText);
         whyView.setTextSize(13);
         whyView.setPadding(0, 8, 0, 12);
         card.addView(whyView);
