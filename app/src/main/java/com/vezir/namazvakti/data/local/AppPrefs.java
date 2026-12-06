@@ -3,6 +3,7 @@ package com.vezir.namazvakti.data.local;
 import android.content.Context;
 import android.content.SharedPreferences;
 import com.vezir.namazvakti.domain.model.LocationCoord;
+import com.vezir.namazvakti.domain.model.PrimarySource;
 import com.vezir.namazvakti.domain.model.ViewMode;
 
 /**
@@ -11,6 +12,8 @@ import com.vezir.namazvakti.domain.model.ViewMode;
 public class AppPrefs {
     private static final String PREF_NAME = "vezir_namaz_vakti_prefs";
     private static final String KEY_VIEW_MODE = "view_mode";
+    private static final String KEY_PRIMARY_SOURCE = "primary_source";
+    private static final String KEY_AUTO_LOCATION = "auto_location";
     private static final String KEY_SHOW_EXTRA_TIMES = "show_extra_times";
     private static final String KEY_DISTRICT_ID = "district_id";
     private static final String KEY_CITY_NAME = "city_name";
@@ -36,6 +39,27 @@ public class AppPrefs {
 
     public void setViewMode(ViewMode mode) {
         prefs.edit().putString(KEY_VIEW_MODE, mode.name()).commit();
+    }
+
+    public PrimarySource getPrimarySource() {
+        String raw = prefs.getString(KEY_PRIMARY_SOURCE, PrimarySource.DIYANET.name());
+        try {
+            return PrimarySource.valueOf(raw);
+        } catch (IllegalArgumentException e) {
+            return PrimarySource.DIYANET;
+        }
+    }
+
+    public void setPrimarySource(PrimarySource source) {
+        prefs.edit().putString(KEY_PRIMARY_SOURCE, source.name()).commit();
+    }
+
+    public boolean isAutoLocation() {
+        return prefs.getBoolean(KEY_AUTO_LOCATION, true);
+    }
+
+    public void setAutoLocation(boolean autoLocation) {
+        prefs.edit().putBoolean(KEY_AUTO_LOCATION, autoLocation).commit();
     }
 
     public boolean isShowExtraTimes() {
@@ -68,7 +92,7 @@ public class AppPrefs {
     public LocationCoord getSavedLocation(double defaultTimezoneHours) {
         double lat = Double.parseDouble(prefs.getString(KEY_LAT, "41.0082"));
         double lon = Double.parseDouble(prefs.getString(KEY_LON, "28.9784"));
-        String city = prefs.getString(KEY_CITY_NAME, "Istanbul");
+        String city = prefs.getString(KEY_CITY_NAME, "İstanbul");
         String district = prefs.getString(KEY_DISTRICT_NAME, "Merkez");
         return new LocationCoord(lat, lon, defaultTimezoneHours, city, district);
     }

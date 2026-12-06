@@ -20,14 +20,17 @@ import com.vezir.namazvakti.data.PrayerRepositoryImpl;
 import com.vezir.namazvakti.data.local.AppPrefs;
 import com.vezir.namazvakti.data.local.PrayerDbHelper;
 import com.vezir.namazvakti.data.location.CoarseLocationProvider;
+import com.vezir.namazvakti.data.location.DiyanetLocationResolver;
 import com.vezir.namazvakti.data.remote.DiyanetHttpClient;
 import com.vezir.namazvakti.data.remote.DiyanetJsonParser;
 import com.vezir.namazvakti.domain.calc.AstronomicalCalculator;
 import com.vezir.namazvakti.domain.calc.ExtraTimesCalculator;
+import com.vezir.namazvakti.domain.calc.PrayerSourceResolver;
 import com.vezir.namazvakti.domain.model.ExtraTimes;
 import com.vezir.namazvakti.domain.model.LocationCoord;
 import com.vezir.namazvakti.domain.model.PrayerComparison;
 import com.vezir.namazvakti.domain.model.PrayerTimes;
+import com.vezir.namazvakti.domain.model.PrimarySource;
 import com.vezir.namazvakti.domain.model.ViewMode;
 import com.vezir.namazvakti.platform.receiver.BootCompletedReceiver;
 import com.vezir.namazvakti.ui.common.UiInsetsHelper;
@@ -45,6 +48,7 @@ public class MainActivity extends Activity {
 
     private AppPrefs prefs;
     private CoarseLocationProvider locationProvider;
+    private DiyanetLocationResolver diyanetLocationResolver;
     private PrayerRepositoryImpl repository;
     private ExtraTimesCalculator extraCalculator;
 
@@ -57,6 +61,8 @@ public class MainActivity extends Activity {
     private final Handler countdownHandler = new Handler(Looper.getMainLooper());
     private PrayerComparison lastComparison;
     private ViewMode lastMode = ViewMode.COMPARISON;
+    private PrimarySource lastPrimary = PrimarySource.DIYANET;
+    private boolean autoLocationResolvedThisSession = false;
 
     private final Runnable countdownTick = new Runnable() {
         @Override
@@ -72,6 +78,7 @@ public class MainActivity extends Activity {
 
         prefs = new AppPrefs(this);
         locationProvider = new CoarseLocationProvider(this);
+        diyanetLocationResolver = new DiyanetLocationResolver(this);
         repository = new PrayerRepositoryImpl(
                 new AstronomicalCalculator(),
                 new PrayerDbHelper(this),
@@ -178,7 +185,9 @@ public class MainActivity extends Activity {
     }
 
     private void requestCoarseLocationIfNeeded() {
-        if (Build.VERSION.SDK_INT >= 23 && !locationProvider.hasCoarseLocationPermission()) {
+        if (prefs.isAutoLocation()
+                && Build.VERSION.SDK_INT >= 23
+                && !locationProvider.hasCoarseLocationPermission()) {
             requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_COARSE_LOC);
         }
     }
@@ -193,19 +202,53 @@ public class MainActivity extends Activity {
 
     private LocationCoord resolveLocation() {
         double tz = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 3600000.0;
-        LocationCoord coarse = locationProvider.getLastKnownCoarseLocation();
-        if (coarse != null) {
-            prefs.saveLocation(coarse.getLatitude(), coarse.getLongitude());
-            LocationCoord saved = prefs.getSavedLocation(tz);
-            return new LocationCoord(
-                    coarse.getLatitude(),
-                    coarse.getLongitude(),
-                    tz,
-                    saved.getCityName(),
-                    saved.getDistrictName()
-            );
+        if (prefs.isAutoLocation()) {
+            final LocationCoord coarse = locationProvider.getLastKnownCoarseLocation();
+            if (coarse != null) {
+                prefs.saveLocation(coarse.getLatitude(), coarse.getLongitude());
+                resolveAutoCityAndDistrictIfNeeded(coarse.getLatitude(), coarse.getLongitude());
+                LocationCoord saved = prefs.getSavedLocation(tz);
+                return new LocationCoord(
+                        coarse.getLatitude(),
+                        coarse.getLongitude(),
+                        tz,
+                        saved.getCityName(),
+                        saved.getDistrictName()
+                );
+            }
         }
         return prefs.getSavedLocation(tz);
+    }
+
+    private void resolveAutoCityAndDistrictIfNeeded(final double lat, final double lon) {
+        if (autoLocationResolvedThisSession) {
+            return;
+        }
+        autoLocationResolvedThisSession = true;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final DiyanetLocationResolver.ResolvedLocation res =
+                        diyanetLocationResolver.resolveFromCoordinates(lat, lon);
+                if (res != null && res.cityName != null && !res.cityName.isEmpty()) {
+                    String newId = (res.districtId != null && !res.districtId.isEmpty())
+                            ? res.districtId
+                            : prefs.getSelectedDistrictId();
+                    final boolean districtChanged = !newId.equals(prefs.getSelectedDistrictId());
+                    prefs.setSelectedDistrict(newId, res.cityName, res.districtName);
+                    if (districtChanged) {
+                        repository.syncDiyanetTimes(newId);
+                    }
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            refreshTimes();
+                            BootCompletedReceiver.scheduleNextPrayerAlarm(MainActivity.this);
+                        }
+                    });
+                }
+            }
+        }).start();
     }
 
     private void refreshTimes() {
@@ -219,14 +262,19 @@ public class MainActivity extends Activity {
                 year, month, day, coord, prefs.getSelectedDistrictId()
         );
         ViewMode mode = prefs.getViewMode();
+        PrimarySource primary = prefs.getPrimarySource();
         lastComparison = cmp;
         lastMode = mode;
+        lastPrimary = primary;
 
         String dateStr = (day < 10 ? "0" : "") + day + "." + (month < 10 ? "0" : "") + month + "." + year;
         String locLabel = coord.getCityName().isEmpty()
                 ? "Konum"
                 : coord.getCityName() + " / " + coord.getDistrictName();
-        headerText.setText(locLabel + " — " + dateStr + "\nMod: " + formatModeLabel(mode));
+        String locModeStr = prefs.isAutoLocation() ? "Oto" : "Manuel";
+        String primaryStr = PrayerSourceResolver.isUsingDiyanet(cmp, mode, primary) ? "Diyanet" : "Matematik";
+        headerText.setText(locLabel + " (" + locModeStr + ") — " + dateStr
+                + "\nMod: " + formatModeLabel(mode) + "  |  Esas: " + primaryStr);
         updateCountdownText();
 
         timesContainer.removeAllViews();
@@ -249,9 +297,7 @@ public class MainActivity extends Activity {
 
         extraContainer.removeAllViews();
         if (prefs.isShowExtraTimes()) {
-            PrayerTimes base = (mode == ViewMode.DIYANET_ONLY && cmp.getDiyanet() != null)
-                    ? cmp.getDiyanet()
-                    : cmp.getMathematical();
+            PrayerTimes base = PrayerSourceResolver.resolveActiveTimes(cmp, mode, primary);
             ExtraTimes extra = extraCalculator.calculate(base);
 
             TextView title = new TextView(this);
@@ -275,12 +321,7 @@ public class MainActivity extends Activity {
     }
 
     private PrayerTimes resolveActiveTimes(PrayerComparison cmp, ViewMode mode) {
-        if (mode == ViewMode.DIYANET_ONLY || mode == ViewMode.COMPARISON) {
-            if (cmp.getDiyanet() != null) {
-                return cmp.getDiyanet();
-            }
-        }
-        return cmp.getMathematical();
+        return PrayerSourceResolver.resolveActiveTimes(cmp, mode, lastPrimary);
     }
 
     private PrayerTimes.PrayerType findNextPrayerType(PrayerComparison cmp, ViewMode mode, Calendar now) {

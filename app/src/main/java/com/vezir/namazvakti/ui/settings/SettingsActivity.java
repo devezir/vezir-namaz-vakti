@@ -1,6 +1,8 @@
 package com.vezir.namazvakti.ui.settings;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -15,9 +17,13 @@ import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import com.vezir.namazvakti.BuildConfig;
 import com.vezir.namazvakti.data.local.AppPrefs;
+import com.vezir.namazvakti.data.location.TurkishCities;
 import com.vezir.namazvakti.domain.model.LocationCoord;
+import com.vezir.namazvakti.domain.model.PrimarySource;
 import com.vezir.namazvakti.domain.model.ViewMode;
+import com.vezir.namazvakti.platform.update.UpdateChecker;
 import com.vezir.namazvakti.ui.common.UiInsetsHelper;
 
 /**
@@ -70,17 +76,71 @@ public class SettingsActivity extends Activity {
         }
         root.addView(modeGroup);
 
+        TextView primaryTitle = new TextView(this);
+        primaryTitle.setText("Esas Alınacak Kaynak (Geri Sayım, Alarmlar, Ezanlar)");
+        primaryTitle.setTextSize(15);
+        primaryTitle.setTypeface(null, Typeface.BOLD);
+        primaryTitle.setPadding(0, 20, 0, 6);
+        root.addView(primaryTitle);
+
+        final RadioGroup primaryGroup = new RadioGroup(this);
+        final RadioButton rbPrimaryDiy = new RadioButton(this);
+        rbPrimaryDiy.setText("Diyanet (varsa Diyanet, yoksa Matematiksel)");
+        final RadioButton rbPrimaryMath = new RadioButton(this);
+        rbPrimaryMath.setText("Matematiksel (MWL 18°/17°)");
+        primaryGroup.addView(rbPrimaryDiy);
+        primaryGroup.addView(rbPrimaryMath);
+
+        if (prefs.getPrimarySource() == PrimarySource.MATHEMATICAL) {
+            rbPrimaryMath.setChecked(true);
+        } else {
+            rbPrimaryDiy.setChecked(true);
+        }
+        root.addView(primaryGroup);
+
+        modeGroup.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(RadioGroup group, int checkedId) {
+                if (checkedId == rbMath.getId()) {
+                    rbPrimaryMath.setChecked(true);
+                } else if (checkedId == rbDiy.getId()) {
+                    rbPrimaryDiy.setChecked(true);
+                }
+            }
+        });
+
         final CheckBox extraCheck = new CheckBox(this);
         extraCheck.setText("Ek Vakitleri Göster (İşrak, Duha, Zeval, Teheccüd, Hicri)");
         extraCheck.setChecked(prefs.isShowExtraTimes());
-        extraCheck.setPadding(0, 24, 0, 24);
+        extraCheck.setPadding(0, 24, 0, 20);
         root.addView(extraCheck);
+
+        TextView locModeTitle = new TextView(this);
+        locModeTitle.setText("Konum Modu");
+        locModeTitle.setTextSize(16);
+        locModeTitle.setTypeface(null, Typeface.BOLD);
+        locModeTitle.setPadding(0, 8, 0, 6);
+        root.addView(locModeTitle);
+
+        final RadioGroup locModeGroup = new RadioGroup(this);
+        final RadioButton rbLocAuto = new RadioButton(this);
+        rbLocAuto.setText("Otomatik (Yaklaşık Konum + Otomatik İlçe)");
+        final RadioButton rbLocManual = new RadioButton(this);
+        rbLocManual.setText("Manuel (Aşağıdaki İl / İlçe)");
+        locModeGroup.addView(rbLocAuto);
+        locModeGroup.addView(rbLocManual);
+        if (prefs.isAutoLocation()) {
+            rbLocAuto.setChecked(true);
+        } else {
+            rbLocManual.setChecked(true);
+        }
+        root.addView(locModeGroup);
 
         TextView locTitle = new TextView(this);
         locTitle.setText("Manuel İl / İlçe & Diyanet İlçe Kodu");
         locTitle.setTextSize(16);
         locTitle.setTypeface(null, Typeface.BOLD);
-        locTitle.setPadding(0, 8, 0, 12);
+        locTitle.setPadding(0, 16, 0, 8);
         root.addView(locTitle);
 
         LocationCoord saved = prefs.getSavedLocation(3.0);
@@ -122,17 +182,77 @@ public class SettingsActivity extends Activity {
                 } else {
                     prefs.setViewMode(ViewMode.COMPARISON);
                 }
+                prefs.setPrimarySource(rbPrimaryMath.isChecked()
+                        ? PrimarySource.MATHEMATICAL
+                        : PrimarySource.DIYANET);
                 prefs.setShowExtraTimes(extraCheck.isChecked());
-                prefs.setSelectedDistrict(
-                        districtIdEdit.getText().toString().trim(),
-                        cityEdit.getText().toString().trim(),
-                        districtEdit.getText().toString().trim()
-                );
+
+                boolean autoLoc = rbLocAuto.isChecked();
+                prefs.setAutoLocation(autoLoc);
+
+                String city = cityEdit.getText().toString().trim();
+                String district = districtEdit.getText().toString().trim();
+                String districtId = districtIdEdit.getText().toString().trim();
+                prefs.setSelectedDistrict(districtId, city, district);
+
+                if (!autoLoc) {
+                    TurkishCities.LatLon cityCoord = TurkishCities.findCoord(city);
+                    if (cityCoord != null) {
+                        prefs.saveLocation(cityCoord.lat, cityCoord.lon);
+                    }
+                }
                 Toast.makeText(SettingsActivity.this, "Ayarlar kaydedildi.", Toast.LENGTH_SHORT).show();
                 finish();
             }
         });
         root.addView(saveBtn);
+
+        if (UpdateChecker.isSelfUpdateEnabled()) {
+            final Button updateBtn = new Button(this);
+            updateBtn.setText("Güncellemeleri Kontrol Et (v" + BuildConfig.VERSION_NAME + ")");
+            LinearLayout.LayoutParams uLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            uLp.setMargins(0, 16, 0, 0);
+            updateBtn.setLayoutParams(uLp);
+            updateBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    updateBtn.setEnabled(false);
+                    updateBtn.setText("Kontrol ediliyor...");
+                    new Thread(new Runnable() {
+                        @Override
+                        public void run() {
+                            final UpdateChecker.UpdateResult res = UpdateChecker.checkLatest();
+                            runOnUiThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    updateBtn.setEnabled(true);
+                                    updateBtn.setText("Güncellemeleri Kontrol Et (v" + BuildConfig.VERSION_NAME + ")");
+                                    if (res.updateAvailable) {
+                                        new AlertDialog.Builder(SettingsActivity.this)
+                                                .setTitle("Yeni Sürüm Bulundu")
+                                                .setMessage(res.message)
+                                                .setPositiveButton("İndir", new DialogInterface.OnClickListener() {
+                                                    @Override
+                                                    public void onClick(DialogInterface dialog, int which) {
+                                                        UpdateChecker.openUrl(SettingsActivity.this, res.downloadUrl);
+                                                    }
+                                                })
+                                                .setNegativeButton("Kapat", null)
+                                                .show();
+                                    } else {
+                                        Toast.makeText(SettingsActivity.this, res.message, Toast.LENGTH_LONG).show();
+                                    }
+                                }
+                            });
+                        }
+                    }).start();
+                }
+            });
+            root.addView(updateBtn);
+        }
 
         scroll.addView(root);
         setContentView(scroll);

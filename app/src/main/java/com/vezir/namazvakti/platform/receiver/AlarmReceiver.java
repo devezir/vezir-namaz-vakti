@@ -28,5 +28,6 @@ public class AlarmReceiver extends BroadcastReceiver {
                 : name + " vakti girdi.";
 
         NotificationCompat.showPrayerNotification(context, "Vezir Namaz Vakti", msg, id);
+        BootCompletedReceiver.scheduleNextPrayerAlarm(context);
     }
 }
