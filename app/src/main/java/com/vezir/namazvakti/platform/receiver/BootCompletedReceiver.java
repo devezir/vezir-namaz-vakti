@@ -1,5 +1,6 @@
 package com.vezir.namazvakti.platform.receiver;
 
+import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -7,24 +8,31 @@ import android.content.Intent;
 import android.os.Build;
 import com.vezir.namazvakti.data.PrayerRepositoryImpl;
 import com.vezir.namazvakti.data.local.AppPrefs;
+import com.vezir.namazvakti.data.local.NotificationRuleStore;
 import com.vezir.namazvakti.data.local.PrayerDbHelper;
 import com.vezir.namazvakti.data.location.CoarseLocationProvider;
 import com.vezir.namazvakti.data.remote.DiyanetHttpClient;
 import com.vezir.namazvakti.data.remote.DiyanetJsonParser;
 import com.vezir.namazvakti.domain.calc.AstronomicalCalculator;
+import com.vezir.namazvakti.domain.calc.ExtraTimesCalculator;
 import com.vezir.namazvakti.domain.calc.PrayerSourceResolver;
 import com.vezir.namazvakti.domain.model.LocationCoord;
+import com.vezir.namazvakti.domain.model.NotificationRule;
 import com.vezir.namazvakti.domain.model.PrayerComparison;
 import com.vezir.namazvakti.domain.model.PrayerTimes;
 import com.vezir.namazvakti.platform.compat.AlarmCompat;
 import com.vezir.namazvakti.platform.widget.WidgetUpdater;
 import java.util.Calendar;
+import java.util.List;
 import java.util.TimeZone;
 
 /**
- * Cihaz yeniden baslatildiginda veya saat dilimi degistiginde bir sonraki vakit alarmini kurar.
+ * Cihaz yeniden baslatildiginda, saat dilimi degistiginde veya kurallar guncellendiginde
+ * kullanicinin tanimladigi en yakin bildirim/alarm kuralini kurar ve widget'lari yeniler.
  */
 public class BootCompletedReceiver extends BroadcastReceiver {
+
+    private static final int RULE_ALARM_REQ_CODE = 3001;
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -32,8 +40,26 @@ public class BootCompletedReceiver extends BroadcastReceiver {
     }
 
     public static void scheduleNextPrayerAlarm(Context context) {
-        AppPrefs prefs = new AppPrefs(context);
-        CoarseLocationProvider locProvider = new CoarseLocationProvider(context);
+        Context app = context.getApplicationContext();
+        WidgetUpdater.updateAllWidgets(app);
+
+        NotificationRuleStore ruleStore = new NotificationRuleStore(app);
+        List<NotificationRule> rules = ruleStore.getRules();
+
+        boolean hasEnabled = false;
+        for (NotificationRule r : rules) {
+            if (r.isEnabled()) {
+                hasEnabled = true;
+                break;
+            }
+        }
+        if (!hasEnabled) {
+            cancelScheduledRuleAlarm(app);
+            return;
+        }
+
+        AppPrefs prefs = new AppPrefs(app);
+        CoarseLocationProvider locProvider = new CoarseLocationProvider(app);
         double tz = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 3600000.0;
         LocationCoord coord = null;
         if (prefs.isAutoLocation()) {
@@ -45,83 +71,97 @@ public class BootCompletedReceiver extends BroadcastReceiver {
 
         PrayerRepositoryImpl repo = new PrayerRepositoryImpl(
                 new AstronomicalCalculator(),
-                new PrayerDbHelper(context),
+                new PrayerDbHelper(app),
                 new DiyanetHttpClient(new DiyanetJsonParser()),
                 prefs
         );
+        ExtraTimesCalculator extraCalc = new ExtraTimesCalculator();
 
-        Calendar now = Calendar.getInstance();
-        int nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
-        PrayerComparison cmp = repo.getPrayerTimes(
-                now.get(Calendar.YEAR),
-                now.get(Calendar.MONTH) + 1,
-                now.get(Calendar.DAY_OF_MONTH),
-                coord,
-                prefs.getSelectedDistrictId()
-        );
+        long nowMillis = System.currentTimeMillis();
+        long earliestMillis = Long.MAX_VALUE;
+        NotificationRule earliestRule = null;
+        String earliestTimeStr = "";
 
-        PrayerTimes active = PrayerSourceResolver.resolveActiveTimes(
-                cmp,
-                prefs.getViewMode(),
-                prefs.getPrimarySource()
-        );
+        Calendar baseDay = Calendar.getInstance();
+        baseDay.set(Calendar.HOUR_OF_DAY, 0);
+        baseDay.set(Calendar.MINUTE, 0);
+        baseDay.set(Calendar.SECOND, 0);
+        baseDay.set(Calendar.MILLISECOND, 0);
 
-        PrayerTimes.PrayerType[] types = {
-                PrayerTimes.PrayerType.IMSAK,
-                PrayerTimes.PrayerType.GUNES,
-                PrayerTimes.PrayerType.OGLE,
-                PrayerTimes.PrayerType.IKINDI,
-                PrayerTimes.PrayerType.AKSAM,
-                PrayerTimes.PrayerType.YATSI
-        };
-        String[] labels = {"İmsak", "Güneş", "Öğle", "İkindi", "Akşam", "Yatsı"};
+        for (int dayOffset = 0; dayOffset <= 7; dayOffset++) {
+            Calendar dayCal = (Calendar) baseDay.clone();
+            dayCal.add(Calendar.DAY_OF_MONTH, dayOffset);
 
-        boolean scheduled = false;
-        for (int i = 0; i < types.length; i++) {
-            int pMin = active.getTime(types[i]);
-            if (pMin > nowMin) {
-                scheduleAlarmAt(context, now, labels[i], pMin, 2000 + i);
-                scheduled = true;
-                break;
-            }
-        }
-        if (!scheduled) {
-            Calendar tomorrow = (Calendar) now.clone();
-            tomorrow.add(Calendar.DAY_OF_MONTH, 1);
-            PrayerComparison nextCmp = repo.getPrayerTimes(
-                    tomorrow.get(Calendar.YEAR),
-                    tomorrow.get(Calendar.MONTH) + 1,
-                    tomorrow.get(Calendar.DAY_OF_MONTH),
+            PrayerComparison cmp = repo.getPrayerTimes(
+                    dayCal.get(Calendar.YEAR),
+                    dayCal.get(Calendar.MONTH) + 1,
+                    dayCal.get(Calendar.DAY_OF_MONTH),
                     coord,
                     prefs.getSelectedDistrictId()
             );
-            PrayerTimes nextActive = PrayerSourceResolver.resolveActiveTimes(
-                    nextCmp,
+            PrayerTimes active = PrayerSourceResolver.resolveActiveTimes(
+                    cmp,
                     prefs.getViewMode(),
                     prefs.getPrimarySource()
             );
-            scheduleAlarmAt(context, tomorrow, labels[0], nextActive.getTime(PrayerTimes.PrayerType.IMSAK), 2000);
+            int dow = dayCal.get(Calendar.DAY_OF_WEEK);
+
+            for (NotificationRule r : rules) {
+                if (!r.isEnabled() || !r.matchesDayOfWeek(dow)) {
+                    continue;
+                }
+                int baseMin = r.resolveBaseMinute(active, extraCalc);
+                int triggerMin = baseMin + r.computeOffsetDelta();
+
+                Calendar triggerCal = (Calendar) dayCal.clone();
+                triggerCal.add(Calendar.MINUTE, triggerMin);
+                long triggerMillis = triggerCal.getTimeInMillis();
+
+                if (triggerMillis > nowMillis + 1000L && triggerMillis < earliestMillis) {
+                    earliestMillis = triggerMillis;
+                    earliestRule = r;
+                    int h = triggerCal.get(Calendar.HOUR_OF_DAY);
+                    int m = triggerCal.get(Calendar.MINUTE);
+                    earliestTimeStr = (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+                }
+            }
+            if (earliestRule != null) {
+                break;
+            }
         }
-        WidgetUpdater.updateAllWidgets(context);
+
+        if (earliestRule != null) {
+            Intent alarmIntent = new Intent(app, AlarmReceiver.class);
+            alarmIntent.putExtra(AlarmReceiver.EXTRA_PRAYER_NAME, earliestRule.getTarget().label);
+            alarmIntent.putExtra(AlarmReceiver.EXTRA_PRAYER_TIME,
+                    earliestRule.formatSummary() + " (" + earliestTimeStr + ")");
+            alarmIntent.putExtra(AlarmReceiver.EXTRA_ALERT_TYPE, earliestRule.getAlertType().name());
+            alarmIntent.putExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID,
+                    3000 + Math.abs(earliestRule.getId().hashCode() % 5000));
+            alarmIntent.putExtra(AlarmReceiver.EXTRA_IS_SNOOZE, false);
+
+            PendingIntent pi = buildRulePendingIntent(app, alarmIntent);
+            AlarmCompat.scheduleExact(app, earliestMillis, pi);
+        } else {
+            cancelScheduledRuleAlarm(app);
+        }
     }
 
-    private static void scheduleAlarmAt(Context context, Calendar dayCal, String label, int pMin, int reqCode) {
-        Calendar target = (Calendar) dayCal.clone();
-        target.set(Calendar.HOUR_OF_DAY, pMin / 60);
-        target.set(Calendar.MINUTE, pMin % 60);
-        target.set(Calendar.SECOND, 0);
-        target.set(Calendar.MILLISECOND, 0);
-
-        Intent alarmIntent = new Intent(context, AlarmReceiver.class);
-        alarmIntent.putExtra(AlarmReceiver.EXTRA_PRAYER_NAME, label);
-        alarmIntent.putExtra(AlarmReceiver.EXTRA_PRAYER_TIME, PrayerTimes.formatMinutes(pMin));
-        alarmIntent.putExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID, reqCode);
-
+    private static PendingIntent buildRulePendingIntent(Context context, Intent alarmIntent) {
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= 23) {
             flags |= PendingIntent.FLAG_IMMUTABLE;
         }
-        PendingIntent pi = PendingIntent.getBroadcast(context, reqCode, alarmIntent, flags);
-        AlarmCompat.scheduleExact(context, target.getTimeInMillis(), pi);
+        return PendingIntent.getBroadcast(context, RULE_ALARM_REQ_CODE, alarmIntent, flags);
+    }
+
+    private static void cancelScheduledRuleAlarm(Context context) {
+        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) {
+            return;
+        }
+        Intent intent = new Intent(context, AlarmReceiver.class);
+        PendingIntent pi = buildRulePendingIntent(context, intent);
+        am.cancel(pi);
     }
 }

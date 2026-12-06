@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:allowBackup="true"
@@ -37,6 +39,17 @@
         <activity
             android:name=".ui.health.HealthActivity"
             android:exported="false" />
+
+        <activity
+            android:name=".ui.notifications.NotificationCenterActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.alarm.AlarmRingActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:showOnLockScreen="true" />
 
         <receiver
             android:name=".platform.receiver.AlarmReceiver"

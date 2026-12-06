@@ -36,6 +36,7 @@ import com.vezir.namazvakti.platform.compat.AlarmCompat;
 import com.vezir.namazvakti.platform.receiver.BootCompletedReceiver;
 import com.vezir.namazvakti.ui.common.UiInsetsHelper;
 import com.vezir.namazvakti.ui.health.HealthActivity;
+import com.vezir.namazvakti.ui.notifications.NotificationCenterActivity;
 import com.vezir.namazvakti.ui.settings.SettingsActivity;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -187,6 +188,16 @@ public class MainActivity extends Activity {
             }
         });
         actions.addView(syncButton);
+
+        Button notifyBtn = new Button(this);
+        notifyBtn.setText("Bildirim & Alarm Merkezi");
+        notifyBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, NotificationCenterActivity.class));
+            }
+        });
+        actions.addView(notifyBtn);
 
         Button settingsBtn = new Button(this);
         settingsBtn.setText("Ayarlar (Görünüm Modu, Ek Vakitler, İlçe)");
