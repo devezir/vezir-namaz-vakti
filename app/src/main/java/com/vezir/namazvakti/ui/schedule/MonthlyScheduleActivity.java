@@ -124,21 +124,21 @@ public class MonthlyScheduleActivity extends Activity {
     private void renderTable() {
         tableContainer.removeAllViews();
 
-        String[] baseHeaders = {"Tarih", "İmsak", "Güneş", "Öğle", "İkindi", "Akşam", "Yatsı"};
-        String[] extraHeaders = {"İşrak", "Duha", "Zeval", "İsfirar", "Gece Y.", "Teheccüd"};
+        String[] headers = showExtras
+                ? new String[]{"Tarih", "Teheccüd", "İmsak", "Güneş", "İşrak", "Duha", "Zeval", "Öğle", "İkindi", "İsfirar", "Akşam", "Yatsı", "Gece Y."}
+                : new String[]{"Tarih", "İmsak", "Güneş", "Öğle", "İkindi", "Akşam", "Yatsı"};
+        boolean[] isExtraCol = showExtras
+                ? new boolean[]{false, true, false, false, true, true, true, false, false, true, false, false, true}
+                : new boolean[]{false, false, false, false, false, false, false};
 
         LinearLayout headerRow = createRow(pal.headerBg);
         int colWidthDp = showExtras ? 58 : 0;
-        for (int i = 0; i < baseHeaders.length; i++) {
+        for (int i = 0; i < headers.length; i++) {
             float w = (i == 0) ? 1.35f : 1f;
             int widthPx = (i == 0 && showExtras) ? dp(82) : dp(colWidthDp);
-            headerRow.addView(createCell(baseHeaders[i], w, widthPx,
-                    i == 0 ? Gravity.START : Gravity.CENTER_HORIZONTAL, true, pal.textPrimary));
-        }
-        if (showExtras) {
-            for (String eh : extraHeaders) {
-                headerRow.addView(createCell(eh, 1f, dp(colWidthDp), Gravity.CENTER_HORIZONTAL, true, pal.textSecondary));
-            }
+            int color = isExtraCol[i] ? pal.textSecondary : pal.textPrimary;
+            headerRow.addView(createCell(headers[i], w, widthPx,
+                    i == 0 ? Gravity.START : Gravity.CENTER_HORIZONTAL, true, color));
         }
         tableContainer.addView(headerRow);
 
@@ -165,16 +165,24 @@ public class MonthlyScheduleActivity extends Activity {
             int dateWidthPx = showExtras ? dp(82) : 0;
             row.addView(createCell(dateStr, 1.35f, dateWidthPx, Gravity.START, true, fg));
 
-            int[] times = {pt.getImsak(), pt.getGunes(), pt.getOgle(), pt.getIkindi(), pt.getAksam(), pt.getYatsi()};
-            for (int t : times) {
-                row.addView(createCell(PrayerTimes.formatMinutes(t), 1f, dp(colWidthDp), Gravity.CENTER_HORIZONTAL, false, fg));
-            }
-
             if (showExtras) {
                 ExtraTimes ex = extraCalc.calculate(pt, zevalMin, tMethod);
-                int[] exTimes = {ex.getIsrak(), ex.getDuha(), ex.getZeval(), ex.getIsfirar(), ex.getGeceYarisi(), ex.getTeheccud()};
-                for (int et : exTimes) {
-                    row.addView(createCell(PrayerTimes.formatMinutes(et), 1f, dp(colWidthDp), Gravity.CENTER_HORIZONTAL, false, pal.textSecondary));
+                int[] allTimes = {
+                        ex.getTeheccud(), pt.getImsak(), pt.getGunes(),
+                        ex.getIsrak(), ex.getDuha(), ex.getZeval(),
+                        pt.getOgle(), pt.getIkindi(), ex.getIsfirar(),
+                        pt.getAksam(), pt.getYatsi(), ex.getGeceYarisi()
+                };
+                for (int idx = 0; idx < allTimes.length; idx++) {
+                    int colColor = isExtraCol[idx + 1] ? pal.textSecondary : fg;
+                    row.addView(createCell(PrayerTimes.formatMinutes(allTimes[idx]), 1f, dp(colWidthDp),
+                            Gravity.CENTER_HORIZONTAL, false, colColor));
+                }
+            } else {
+                int[] times = {pt.getImsak(), pt.getGunes(), pt.getOgle(), pt.getIkindi(), pt.getAksam(), pt.getYatsi()};
+                for (int t : times) {
+                    row.addView(createCell(PrayerTimes.formatMinutes(t), 1f, dp(colWidthDp),
+                            Gravity.CENTER_HORIZONTAL, false, fg));
                 }
             }
 

@@ -287,6 +287,18 @@ public class SettingsActivity extends Activity {
                 rb.setChecked(true);
             }
         }
+        themeGroup.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(RadioGroup group, int checkedId) {
+                for (int i = 0; i < themeButtons.length; i++) {
+                    if (themeButtons[i].getId() == checkedId && themeModes[i] != prefs.getThemeMode()) {
+                        prefs.setThemeMode(themeModes[i]);
+                        recreate();
+                        break;
+                    }
+                }
+            }
+        });
         root.addView(themeGroup);
 
         TextView widgetThemeTitle = makeSectionTitle("Ana Ekran Aracı (Widget) Arka Planı", pal);
