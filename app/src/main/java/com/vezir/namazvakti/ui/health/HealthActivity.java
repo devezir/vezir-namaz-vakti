@@ -46,6 +46,7 @@ public class HealthActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        ThemeHelper.applyActivityTheme(this);
         super.onCreate(savedInstanceState);
         setTitle("Uygulama Sağlığı");
 
@@ -253,7 +254,7 @@ public class HealthActivity extends Activity {
                          String actionLabel, View.OnClickListener action) {
         addStyledCard(
                 (ok ? "[UYGUN] " : "[DİKKAT] ") + title,
-                ok ? Color.parseColor("#1B5E20") : Color.parseColor("#B71C1C"),
+                ok ? palette.statusOk : palette.statusError,
                 "Neden gerekli? " + why,
                 actionLabel,
                 action
@@ -264,7 +265,7 @@ public class HealthActivity extends Activity {
                               String actionLabel, View.OnClickListener action) {
         addStyledCard(
                 "[REHBER] " + title,
-                Color.parseColor("#1E3A8A"),
+                palette.statusGuide,
                 body,
                 actionLabel,
                 action
@@ -302,6 +303,7 @@ public class HealthActivity extends Activity {
         if (actionLabel != null && action != null) {
             Button btn = new Button(this);
             btn.setText(actionLabel);
+            ThemeHelper.styleButton(btn, palette);
             btn.setOnClickListener(action);
             card.addView(btn);
         }

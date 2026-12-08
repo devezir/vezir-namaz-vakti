@@ -66,10 +66,7 @@ public class BootCompletedReceiver extends BroadcastReceiver {
         AppPrefs prefs = new AppPrefs(app);
         CoarseLocationProvider locProvider = new CoarseLocationProvider(app);
         double tz = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 3600000.0;
-        LocationCoord coord = null;
-        if (prefs.isAutoLocation()) {
-            coord = locProvider.getLastKnownCoarseLocation();
-        }
+        LocationCoord coord = locProvider.getLastKnownCoarseLocation();
         if (coord == null) {
             coord = prefs.getSavedLocation(tz);
         }

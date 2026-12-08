@@ -4,6 +4,9 @@ import android.app.Activity;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.widget.CheckBox;
+import android.widget.CompoundButton;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -14,7 +17,9 @@ import com.vezir.namazvakti.data.location.CoarseLocationProvider;
 import com.vezir.namazvakti.data.remote.DiyanetHttpClient;
 import com.vezir.namazvakti.data.remote.DiyanetJsonParser;
 import com.vezir.namazvakti.domain.calc.AstronomicalCalculator;
+import com.vezir.namazvakti.domain.calc.ExtraTimesCalculator;
 import com.vezir.namazvakti.domain.calc.PrayerSourceResolver;
+import com.vezir.namazvakti.domain.model.ExtraTimes;
 import com.vezir.namazvakti.domain.model.LocationCoord;
 import com.vezir.namazvakti.domain.model.PrayerComparison;
 import com.vezir.namazvakti.domain.model.PrayerTimes;
@@ -27,23 +32,31 @@ import java.util.TimeZone;
 
 /**
  * Bugunden itibaren 30 gunluk namaz vakti (imsakiye) tablosu.
+ * Istege bagli olarak ek vakit sutunlarini yatay kaydirilabilir tabloda gosterir.
  */
 public class MonthlyScheduleActivity extends Activity {
 
+    private ThemeHelper.Palette pal;
+    private AppPrefs prefs;
+    private LocationCoord coord;
+    private PrayerRepositoryImpl repo;
+    private ExtraTimesCalculator extraCalc;
+    private LinearLayout tableContainer;
+    private boolean showExtras = false;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        ThemeHelper.applyActivityTheme(this);
         super.onCreate(savedInstanceState);
         setTitle("Aylık İmsakiye (30 Gün)");
 
-        ThemeHelper.Palette pal = ThemeHelper.getPalette(this);
-        AppPrefs prefs = new AppPrefs(this);
+        pal = ThemeHelper.getPalette(this);
+        prefs = new AppPrefs(this);
+        extraCalc = new ExtraTimesCalculator();
+
         CoarseLocationProvider locProvider = new CoarseLocationProvider(this);
         double tz = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 3600000.0;
-
-        LocationCoord coord = null;
-        if (prefs.isAutoLocation()) {
-            coord = locProvider.getLastKnownCoarseLocation();
-        }
+        coord = locProvider.getLastKnownCoarseLocation();
         if (coord == null) {
             coord = prefs.getSavedLocation(tz);
         } else {
@@ -54,7 +67,7 @@ public class MonthlyScheduleActivity extends Activity {
             );
         }
 
-        PrayerRepositoryImpl repo = new PrayerRepositoryImpl(
+        repo = new PrayerRepositoryImpl(
                 new AstronomicalCalculator(),
                 new PrayerDbHelper(this),
                 new DiyanetHttpClient(new DiyanetJsonParser()),
@@ -78,20 +91,61 @@ public class MonthlyScheduleActivity extends Activity {
         info.setTextSize(15);
         info.setTypeface(null, Typeface.BOLD);
         info.setTextColor(pal.textPrimary);
-        info.setPadding(0, 0, 0, 14);
+        info.setPadding(0, 0, 0, 8);
         root.addView(info);
 
+        CheckBox extraCb = new CheckBox(this);
+        extraCb.setText("Ek vakitleri de göster (İşrak, Duha, Zeval, İsfirar, Gece, Teheccüd)");
+        ThemeHelper.styleCheckBox(extraCb, pal);
+        extraCb.setChecked(false);
+        extraCb.setPadding(0, 0, 0, 12);
+        extraCb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                showExtras = isChecked;
+                renderTable();
+            }
+        });
+        root.addView(extraCb);
+
+        HorizontalScrollView hScroll = new HorizontalScrollView(this);
+        hScroll.setFillViewport(true);
+        tableContainer = new LinearLayout(this);
+        tableContainer.setOrientation(LinearLayout.VERTICAL);
+        hScroll.addView(tableContainer);
+        root.addView(hScroll);
+
+        scroll.addView(root);
+        setContentView(scroll);
+
+        renderTable();
+    }
+
+    private void renderTable() {
+        tableContainer.removeAllViews();
+
+        String[] baseHeaders = {"Tarih", "İmsak", "Güneş", "Öğle", "İkindi", "Akşam", "Yatsı"};
+        String[] extraHeaders = {"İşrak", "Duha", "Zeval", "İsfirar", "Gece Y.", "Teheccüd"};
+
         LinearLayout headerRow = createRow(pal.headerBg);
-        String[] headers = {"Tarih", "İmsak", "Güneş", "Öğle", "İkindi", "Akşam", "Yatsı"};
-        float[] weights = {1.15f, 1f, 1f, 1f, 1f, 1f, 1f};
-        for (int i = 0; i < headers.length; i++) {
-            headerRow.addView(createCell(headers[i], weights[i], i == 0 ? Gravity.START : Gravity.CENTER_HORIZONTAL,
-                    true, pal.textPrimary, 12));
+        int colWidthDp = showExtras ? 58 : 0;
+        for (int i = 0; i < baseHeaders.length; i++) {
+            float w = (i == 0) ? 1.35f : 1f;
+            int widthPx = (i == 0 && showExtras) ? dp(82) : dp(colWidthDp);
+            headerRow.addView(createCell(baseHeaders[i], w, widthPx,
+                    i == 0 ? Gravity.START : Gravity.CENTER_HORIZONTAL, true, pal.textPrimary));
         }
-        root.addView(headerRow);
+        if (showExtras) {
+            for (String eh : extraHeaders) {
+                headerRow.addView(createCell(eh, 1f, dp(colWidthDp), Gravity.CENTER_HORIZONTAL, true, pal.textSecondary));
+            }
+        }
+        tableContainer.addView(headerRow);
 
         ViewMode mode = prefs.getViewMode();
         PrimarySource primary = prefs.getPrimarySource();
+        int zevalMin = prefs.getZevalOffsetMinutes();
+        ExtraTimesCalculator.TeheccudMethod tMethod = prefs.getTeheccudMethod();
         Calendar cal = Calendar.getInstance();
 
         for (int d = 0; d < 30; d++) {
@@ -106,28 +160,34 @@ public class MonthlyScheduleActivity extends Activity {
             int fg = (d == 0) ? pal.textAccent : pal.textPrimary;
             LinearLayout row = createRow(bg);
 
-            String dateStr = (day < 10 ? "0" : "") + day + "." + (m < 10 ? "0" : "") + m;
-            row.addView(createCell(dateStr, weights[0], Gravity.START, true, fg, 12));
-            row.addView(createCell(PrayerTimes.formatMinutes(pt.getImsak()), weights[1], Gravity.CENTER_HORIZONTAL, false, fg, 12));
-            row.addView(createCell(PrayerTimes.formatMinutes(pt.getGunes()), weights[2], Gravity.CENTER_HORIZONTAL, false, fg, 12));
-            row.addView(createCell(PrayerTimes.formatMinutes(pt.getOgle()), weights[3], Gravity.CENTER_HORIZONTAL, false, fg, 12));
-            row.addView(createCell(PrayerTimes.formatMinutes(pt.getIkindi()), weights[4], Gravity.CENTER_HORIZONTAL, false, fg, 12));
-            row.addView(createCell(PrayerTimes.formatMinutes(pt.getAksam()), weights[5], Gravity.CENTER_HORIZONTAL, false, fg, 12));
-            row.addView(createCell(PrayerTimes.formatMinutes(pt.getYatsi()), weights[6], Gravity.CENTER_HORIZONTAL, false, fg, 12));
-            root.addView(row);
+            String dateStr = (day < 10 ? "0" : "") + day + "." + (m < 10 ? "0" : "") + m
+                    + " " + shortDay(cal.get(Calendar.DAY_OF_WEEK));
+            int dateWidthPx = showExtras ? dp(82) : 0;
+            row.addView(createCell(dateStr, 1.35f, dateWidthPx, Gravity.START, true, fg));
 
+            int[] times = {pt.getImsak(), pt.getGunes(), pt.getOgle(), pt.getIkindi(), pt.getAksam(), pt.getYatsi()};
+            for (int t : times) {
+                row.addView(createCell(PrayerTimes.formatMinutes(t), 1f, dp(colWidthDp), Gravity.CENTER_HORIZONTAL, false, fg));
+            }
+
+            if (showExtras) {
+                ExtraTimes ex = extraCalc.calculate(pt, zevalMin, tMethod);
+                int[] exTimes = {ex.getIsrak(), ex.getDuha(), ex.getZeval(), ex.getIsfirar(), ex.getGeceYarisi(), ex.getTeheccud()};
+                for (int et : exTimes) {
+                    row.addView(createCell(PrayerTimes.formatMinutes(et), 1f, dp(colWidthDp), Gravity.CENTER_HORIZONTAL, false, pal.textSecondary));
+                }
+            }
+
+            tableContainer.addView(row);
             cal.add(Calendar.DAY_OF_MONTH, 1);
         }
-
-        scroll.addView(root);
-        setContentView(scroll);
     }
 
     private LinearLayout createRow(int bgColor) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setBackgroundColor(bgColor);
-        row.setPadding(14, 14, 14, 14);
+        row.setPadding(12, 14, 12, 14);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -137,16 +197,40 @@ public class MonthlyScheduleActivity extends Activity {
         return row;
     }
 
-    private TextView createCell(String text, float weight, int gravity, boolean bold, int color, int sp) {
+    private TextView createCell(String text, float weight, int fixedWidthPx, int gravity, boolean bold, int color) {
         TextView tv = new TextView(this);
         tv.setText(text);
-        tv.setTextSize(sp);
+        tv.setTextSize(12);
         tv.setGravity(gravity);
         tv.setTextColor(color);
         if (bold) {
             tv.setTypeface(null, Typeface.BOLD);
         }
-        tv.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight));
+        if (fixedWidthPx > 0) {
+            tv.setLayoutParams(new LinearLayout.LayoutParams(fixedWidthPx, LinearLayout.LayoutParams.WRAP_CONTENT));
+        } else {
+            tv.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight));
+        }
         return tv;
+    }
+
+    private int dp(int dpVal) {
+        if (dpVal <= 0) {
+            return 0;
+        }
+        return Math.round(dpVal * getResources().getDisplayMetrics().density);
+    }
+
+    private static String shortDay(int dow) {
+        switch (dow) {
+            case Calendar.MONDAY: return "Pzt";
+            case Calendar.TUESDAY: return "Sal";
+            case Calendar.WEDNESDAY: return "Çar";
+            case Calendar.THURSDAY: return "Per";
+            case Calendar.FRIDAY: return "Cum";
+            case Calendar.SATURDAY: return "Cmt";
+            case Calendar.SUNDAY: return "Paz";
+            default: return "";
+        }
     }
 }

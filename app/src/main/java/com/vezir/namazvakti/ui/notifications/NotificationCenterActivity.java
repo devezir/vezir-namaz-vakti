@@ -1,13 +1,13 @@
 package com.vezir.namazvakti.ui.notifications;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
 import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
@@ -19,9 +19,15 @@ import android.widget.TextView;
 import android.widget.Toast;
 import com.vezir.namazvakti.data.local.NotificationRuleStore;
 import com.vezir.namazvakti.domain.model.NotificationRule;
+import com.vezir.namazvakti.platform.compat.AlarmCompat;
+import com.vezir.namazvakti.platform.compat.BatteryCompat;
+import com.vezir.namazvakti.platform.compat.NotificationCompat;
 import com.vezir.namazvakti.platform.receiver.BootCompletedReceiver;
 import com.vezir.namazvakti.ui.common.ThemeHelper;
 import com.vezir.namazvakti.ui.common.UiInsetsHelper;
+import com.vezir.namazvakti.ui.health.HealthActivity;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -32,6 +38,7 @@ import java.util.UUID;
 public class NotificationCenterActivity extends Activity {
 
     private NotificationRuleStore store;
+    private LinearLayout healthWarnContainer;
     private LinearLayout addFormContainer;
     private LinearLayout listContainer;
     private Button quickStartBtn;
@@ -43,6 +50,7 @@ public class NotificationCenterActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        ThemeHelper.applyActivityTheme(this);
         super.onCreate(savedInstanceState);
         setTitle("Bildirim & Alarm Merkezi");
         store = new NotificationRuleStore(this);
@@ -56,8 +64,13 @@ public class NotificationCenterActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(32, 32, 32, 32);
 
+        healthWarnContainer = new LinearLayout(this);
+        healthWarnContainer.setOrientation(LinearLayout.VERTICAL);
+        root.addView(healthWarnContainer);
+
         Button addBtn = new Button(this);
         addBtn.setText("+ Yeni Bildirim / Alarm Kuralı Ekle");
+        ThemeHelper.styleButton(addBtn, palette);
         addBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -76,6 +89,7 @@ public class NotificationCenterActivity extends Activity {
 
         Button isfirarQuickBtn = new Button(this);
         isfirarQuickBtn.setText("+ İkindi Kerahat Öncesi Uyar (İsfirar − 15 dk)");
+        ThemeHelper.styleButton(isfirarQuickBtn, palette);
         isfirarQuickBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -98,6 +112,7 @@ public class NotificationCenterActivity extends Activity {
 
         quickStartBtn = new Button(this);
         quickStartBtn.setText("Hızlı Başlangıç: 6 Vakit Tam Vaktinde Bildirim Ekle");
+        ThemeHelper.styleButton(quickStartBtn, palette);
         quickStartBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -126,8 +141,66 @@ public class NotificationCenterActivity extends Activity {
     }
 
     private void renderAll() {
+        renderHealthBanner();
         renderAddForm();
         renderRules();
+    }
+
+    private void renderHealthBanner() {
+        healthWarnContainer.removeAllViews();
+        List<String> issues = new ArrayList<String>();
+        if (!NotificationCompat.areNotificationsAllowed(this)) {
+            issues.add("Bildirim izni kapalı");
+        }
+        if (!AlarmCompat.canScheduleExactAlarms(this)) {
+            issues.add("Tam zamanlı alarm izni kapalı");
+        }
+        if (!BatteryCompat.isIgnoringBatteryOptimizations(this)) {
+            issues.add("Pil kısıtlaması aktif");
+        }
+        if (NotificationCompat.isDoNotDisturbActive(this)) {
+            issues.add("Rahatsız Etme (DND) modu açık");
+        }
+        if (issues.isEmpty()) {
+            healthWarnContainer.setVisibility(View.GONE);
+            return;
+        }
+        healthWarnContainer.setVisibility(View.VISIBLE);
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundColor(palette.warnBg);
+        card.setPadding(24, 20, 24, 20);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        lp.setMargins(0, 0, 0, 16);
+        card.setLayoutParams(lp);
+
+        StringBuilder sb = new StringBuilder("⚠ Bildirim/alarm sağlığı için dikkat:");
+        for (String iss : issues) {
+            sb.append("\n• ").append(iss);
+        }
+        TextView msg = new TextView(this);
+        msg.setText(sb.toString());
+        msg.setTextSize(13);
+        msg.setTypeface(null, Typeface.BOLD);
+        msg.setTextColor(palette.warnText);
+        msg.setPadding(0, 0, 0, 12);
+        card.addView(msg);
+
+        Button goHealth = new Button(this);
+        goHealth.setText("Uygulama Sağlığı'nı Aç");
+        ThemeHelper.styleButton(goHealth, palette);
+        goHealth.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(NotificationCenterActivity.this, HealthActivity.class));
+            }
+        });
+        card.addView(goHealth);
+        healthWarnContainer.addView(card);
     }
 
     private void renderAddForm() {
@@ -195,6 +268,7 @@ public class NotificationCenterActivity extends Activity {
 
             CheckBox activeCb = new CheckBox(this);
             activeCb.setText("Aktif");
+            ThemeHelper.styleCheckBox(activeCb, palette);
             activeCb.setChecked(rule.isEnabled());
             activeCb.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             activeCb.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
@@ -210,6 +284,7 @@ public class NotificationCenterActivity extends Activity {
             final boolean isEditingThis = rule.getId().equals(editingRuleId);
             Button editBtn = new Button(this);
             editBtn.setText(isEditingThis ? "Kapat" : "Düzenle");
+            ThemeHelper.styleButton(editBtn, palette);
             editBtn.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -226,6 +301,7 @@ public class NotificationCenterActivity extends Activity {
 
             Button delBtn = new Button(this);
             delBtn.setText("Sil");
+            ThemeHelper.styleButton(delBtn, palette);
             delBtn.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -308,19 +384,27 @@ public class NotificationCenterActivity extends Activity {
         timingSp.setSelection(timingSel);
         form.addView(timingSp);
 
-        form.addView(makeLabel("Dakika Farkı (1 – 180 dk)"));
+        final TextView offsetLabel = makeLabel("Dakika Farkı (1 – 180 dk)");
+        form.addView(offsetLabel);
         final EditText offsetEdit = new EditText(this);
         offsetEdit.setInputType(InputType.TYPE_CLASS_NUMBER);
+        offsetEdit.setTextColor(palette.textPrimary);
         offsetEdit.setText(isEdit && existingRule.getOffsetMinutes() > 0
                 ? String.valueOf(existingRule.getOffsetMinutes())
                 : "10");
-        offsetEdit.setEnabled(isEdit && existingRule.getTiming() != NotificationRule.TimingDirection.EXACT);
+        boolean showOffset = isEdit && existingRule.getTiming() != NotificationRule.TimingDirection.EXACT;
+        offsetLabel.setVisibility(showOffset ? View.VISIBLE : View.GONE);
+        offsetEdit.setVisibility(showOffset ? View.VISIBLE : View.GONE);
         form.addView(offsetEdit);
 
         timingSp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                offsetEdit.setEnabled(timings[position] != NotificationRule.TimingDirection.EXACT);
+                int vis = (timings[position] != NotificationRule.TimingDirection.EXACT)
+                        ? View.VISIBLE
+                        : View.GONE;
+                offsetLabel.setVisibility(vis);
+                offsetEdit.setVisibility(vis);
             }
 
             @Override
@@ -362,6 +446,7 @@ public class NotificationCenterActivity extends Activity {
 
         Button cancelBtn = new Button(this);
         cancelBtn.setText("İptal");
+        ThemeHelper.styleButton(cancelBtn, palette);
         cancelBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         cancelBtn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -373,6 +458,7 @@ public class NotificationCenterActivity extends Activity {
 
         Button saveBtn = new Button(this);
         saveBtn.setText(isEdit ? "Güncelle" : "Ekle");
+        ThemeHelper.styleButton(saveBtn, palette);
         saveBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         saveBtn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -420,18 +506,14 @@ public class NotificationCenterActivity extends Activity {
         tv.setText(text);
         tv.setTextSize(13);
         tv.setTypeface(null, Typeface.BOLD);
-        tv.setTextColor(Color.parseColor("#334155"));
+        tv.setTextColor(palette.textSecondary);
         tv.setPadding(0, 12, 0, 4);
         return tv;
     }
 
     private Spinner makeSpinner(String[] items) {
         Spinner sp = new Spinner(this);
-        ArrayAdapter<String> adapter = new ArrayAdapter<String>(
-                this, android.R.layout.simple_spinner_item, items
-        );
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        sp.setAdapter(adapter);
+        sp.setAdapter(ThemeHelper.makeSpinnerAdapter(this, Arrays.asList(items), palette));
         return sp;
     }
 }

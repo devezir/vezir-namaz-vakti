@@ -74,6 +74,7 @@ public class MainActivity extends Activity {
 
     private final Handler countdownHandler = new Handler(Looper.getMainLooper());
     private final Set<String> expandedExtraKeys = new HashSet<String>();
+    private boolean appliedDarkTheme = false;
     private PrayerComparison lastComparison;
     private ExtraTimes lastActiveExtra;
     private ViewMode lastMode = ViewMode.COMPARISON;
@@ -92,6 +93,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        ThemeHelper.applyActivityTheme(this);
+        appliedDarkTheme = ThemeHelper.isDark(this);
         super.onCreate(savedInstanceState);
 
         prefs = new AppPrefs(this);
@@ -112,6 +115,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (ThemeHelper.isDark(this) != appliedDarkTheme) {
+            recreate();
+            return;
+        }
         palette = ThemeHelper.getPalette(this);
         if (rootScroll != null) {
             rootScroll.setBackgroundColor(palette.pageBg);
@@ -152,6 +159,7 @@ public class MainActivity extends Activity {
 
         Button prevDayBtn = new Button(this);
         prevDayBtn.setText("< Önceki");
+        ThemeHelper.styleButton(prevDayBtn, palette);
         prevDayBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         prevDayBtn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -164,6 +172,7 @@ public class MainActivity extends Activity {
 
         Button todayBtn = new Button(this);
         todayBtn.setText("Bugün");
+        ThemeHelper.styleButton(todayBtn, palette);
         todayBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         todayBtn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -176,6 +185,7 @@ public class MainActivity extends Activity {
 
         Button nextDayBtn = new Button(this);
         nextDayBtn.setText("Sonraki >");
+        ThemeHelper.styleButton(nextDayBtn, palette);
         nextDayBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         nextDayBtn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -218,8 +228,8 @@ public class MainActivity extends Activity {
         alarmWarningText.setText("Tam zamanlı alarm izni kapalı — Vakit bildirimleri gecikebilir (Açmak için dokunun)");
         alarmWarningText.setTextSize(13);
         alarmWarningText.setTypeface(null, Typeface.BOLD);
-        alarmWarningText.setTextColor(Color.parseColor("#856404"));
-        alarmWarningText.setBackgroundColor(Color.parseColor("#FFF3CD"));
+        alarmWarningText.setTextColor(palette.warnText);
+        alarmWarningText.setBackgroundColor(palette.warnBg);
         alarmWarningText.setPadding(24, 14, 24, 14);
         LinearLayout.LayoutParams warnLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -250,6 +260,7 @@ public class MainActivity extends Activity {
 
         syncButton = new Button(this);
         syncButton.setText("Diyanet Vakitlerini Çek / Güncelle");
+        ThemeHelper.styleButton(syncButton, palette);
         syncButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -260,6 +271,7 @@ public class MainActivity extends Activity {
 
         Button refreshLocBtn = new Button(this);
         refreshLocBtn.setText("Konumu Yenile");
+        ThemeHelper.styleButton(refreshLocBtn, palette);
         refreshLocBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -270,6 +282,7 @@ public class MainActivity extends Activity {
 
         Button notifyBtn = new Button(this);
         notifyBtn.setText("Bildirim & Alarm Merkezi");
+        ThemeHelper.styleButton(notifyBtn, palette);
         notifyBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -280,6 +293,7 @@ public class MainActivity extends Activity {
 
         Button settingsBtn = new Button(this);
         settingsBtn.setText("Ayarlar (Görünüm Modu, Ek Vakitler, İlçe)");
+        ThemeHelper.styleButton(settingsBtn, palette);
         settingsBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -290,6 +304,7 @@ public class MainActivity extends Activity {
 
         Button healthBtn = new Button(this);
         healthBtn.setText("Uygulama Sağlığı (Pil & Bildirim Ayarları)");
+        ThemeHelper.styleButton(healthBtn, palette);
         healthBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -300,6 +315,7 @@ public class MainActivity extends Activity {
 
         Button scheduleBtn = new Button(this);
         scheduleBtn.setText("Aylık İmsakiye (30 Gün)");
+        ThemeHelper.styleButton(scheduleBtn, palette);
         scheduleBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -314,8 +330,7 @@ public class MainActivity extends Activity {
     }
 
     private void requestCoarseLocationIfNeeded() {
-        if (prefs.isAutoLocation()
-                && Build.VERSION.SDK_INT >= 23
+        if (Build.VERSION.SDK_INT >= 23
                 && !locationProvider.hasCoarseLocationPermission()) {
             requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_COARSE_LOC);
         }
@@ -331,20 +346,20 @@ public class MainActivity extends Activity {
 
     private LocationCoord resolveLocation() {
         double tz = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 3600000.0;
-        if (prefs.isAutoLocation()) {
-            final LocationCoord coarse = locationProvider.getLastKnownCoarseLocation();
-            if (coarse != null) {
-                prefs.saveLocation(coarse.getLatitude(), coarse.getLongitude());
+        final LocationCoord coarse = locationProvider.getLastKnownCoarseLocation();
+        if (coarse != null) {
+            prefs.saveLocation(coarse.getLatitude(), coarse.getLongitude());
+            if (prefs.isAutoLocation()) {
                 resolveAutoCityAndDistrictIfNeeded(coarse.getLatitude(), coarse.getLongitude());
-                LocationCoord saved = prefs.getSavedLocation(tz);
-                return new LocationCoord(
-                        coarse.getLatitude(),
-                        coarse.getLongitude(),
-                        tz,
-                        saved.getCityName(),
-                        saved.getDistrictName()
-                );
             }
+            LocationCoord saved = prefs.getSavedLocation(tz);
+            return new LocationCoord(
+                    coarse.getLatitude(),
+                    coarse.getLongitude(),
+                    tz,
+                    saved.getCityName(),
+                    saved.getDistrictName()
+            );
         }
         return prefs.getSavedLocation(tz);
     }
@@ -404,7 +419,8 @@ public class MainActivity extends Activity {
         countdownText.setTextColor(palette.textAccent);
         countdownText.setBackgroundColor(palette.countdownBg);
 
-        String dateStr = (day < 10 ? "0" : "") + day + "." + (month < 10 ? "0" : "") + month + "." + year;
+        String dateStr = (day < 10 ? "0" : "") + day + "." + (month < 10 ? "0" : "") + month + "." + year
+                + " " + formatDayOfWeekFull(targetDay.get(Calendar.DAY_OF_WEEK));
         String locLabel = coord.getCityName().isEmpty()
                 ? "Konum"
                 : coord.getCityName() + " / " + coord.getDistrictName();
@@ -772,9 +788,22 @@ public class MainActivity extends Activity {
 
     private void showAmberBanner(String msg) {
         statusBannerText.setText(msg);
-        statusBannerText.setTextColor(Color.parseColor("#856404"));
-        statusBannerText.setBackgroundColor(Color.parseColor("#FFF3CD"));
+        statusBannerText.setTextColor(palette.warnText);
+        statusBannerText.setBackgroundColor(palette.warnBg);
         statusBannerText.setVisibility(View.VISIBLE);
+    }
+
+    private static String formatDayOfWeekFull(int dow) {
+        switch (dow) {
+            case Calendar.MONDAY: return "Pazartesi";
+            case Calendar.TUESDAY: return "Salı";
+            case Calendar.WEDNESDAY: return "Çarşamba";
+            case Calendar.THURSDAY: return "Perşembe";
+            case Calendar.FRIDAY: return "Cuma";
+            case Calendar.SATURDAY: return "Cumartesi";
+            case Calendar.SUNDAY: return "Pazar";
+            default: return "";
+        }
     }
 
     private void showInfoBanner(String msg) {
@@ -973,12 +1002,6 @@ public class MainActivity extends Activity {
     }
 
     private void refreshLocationManually() {
-        if (!prefs.isAutoLocation()) {
-            Toast.makeText(this,
-                    "Konum modu Manuel — Ayarlar'dan Otomatik seçebilirsiniz.",
-                    Toast.LENGTH_SHORT).show();
-            return;
-        }
         if (Build.VERSION.SDK_INT >= 23 && !locationProvider.hasCoarseLocationPermission()) {
             requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_COARSE_LOC);
             return;
