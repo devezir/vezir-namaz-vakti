@@ -2,6 +2,7 @@ package com.vezir.namazvakti.data.local;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import com.vezir.namazvakti.domain.calc.ExtraTimesCalculator;
 import com.vezir.namazvakti.domain.model.LocationCoord;
 import com.vezir.namazvakti.domain.model.PrimarySource;
 import com.vezir.namazvakti.domain.model.ViewMode;
@@ -21,6 +22,8 @@ public class AppPrefs {
     private static final String KEY_LAST_LOC_CHECK_MS = "last_loc_check_ms";
     private static final String KEY_THEME_MODE = "theme_mode";
     private static final String KEY_WIDGET_THEME = "widget_theme";
+    private static final String KEY_ZEVAL_MINUTES = "zeval_minutes";
+    private static final String KEY_TEHECCUD_METHOD = "teheccud_method";
     private static final String KEY_DISTRICT_ID = "district_id";
     private static final String KEY_CITY_NAME = "city_name";
     private static final String KEY_DISTRICT_NAME = "district_name";
@@ -175,6 +178,28 @@ public class AppPrefs {
 
     public void setWidgetTheme(WidgetTheme theme) {
         prefs.edit().putString(KEY_WIDGET_THEME, theme.name()).commit();
+    }
+
+    public int getZevalOffsetMinutes() {
+        return prefs.getInt(KEY_ZEVAL_MINUTES, 45);
+    }
+
+    public void setZevalOffsetMinutes(int minutes) {
+        prefs.edit().putInt(KEY_ZEVAL_MINUTES, minutes).commit();
+    }
+
+    public ExtraTimesCalculator.TeheccudMethod getTeheccudMethod() {
+        String raw = prefs.getString(KEY_TEHECCUD_METHOD,
+                ExtraTimesCalculator.TeheccudMethod.LAST_THIRD.name());
+        try {
+            return ExtraTimesCalculator.TeheccudMethod.valueOf(raw);
+        } catch (IllegalArgumentException e) {
+            return ExtraTimesCalculator.TeheccudMethod.LAST_THIRD;
+        }
+    }
+
+    public void setTeheccudMethod(ExtraTimesCalculator.TeheccudMethod method) {
+        prefs.edit().putString(KEY_TEHECCUD_METHOD, method.name()).commit();
     }
 
     public String getSelectedDistrictId() {

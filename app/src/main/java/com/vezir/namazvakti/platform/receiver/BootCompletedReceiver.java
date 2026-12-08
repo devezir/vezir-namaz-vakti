@@ -115,7 +115,8 @@ public class BootCompletedReceiver extends BroadcastReceiver {
                 if (!r.isEnabled() || !r.matchesDayOfWeek(dow)) {
                     continue;
                 }
-                int baseMin = r.resolveBaseMinute(active, extraCalc);
+                int baseMin = r.resolveBaseMinute(active, extraCalc,
+                        prefs.getZevalOffsetMinutes(), prefs.getTeheccudMethod());
                 int triggerMin = baseMin + r.computeOffsetDelta();
 
                 Calendar triggerCal = (Calendar) dayCal.clone();

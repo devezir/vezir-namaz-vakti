@@ -9,6 +9,18 @@ import com.vezir.namazvakti.domain.model.PrayerTimes;
  */
 public class ExtraTimesCalculator {
 
+    public enum TeheccudMethod {
+        LAST_THIRD("Son 1/3 (Cumhur)"),
+        SECOND_HALF("Son 1/2 (Gece Yarısı → İmsak)"),
+        LAST_SIXTH("Son 1/6 (Davudî)");
+
+        public final String label;
+
+        TeheccudMethod(String label) {
+            this.label = label;
+        }
+    }
+
     private static final String[] HIJRI_MONTHS_TR = {
             "Muharrem", "Safer", "Rebiulevvel", "Rebiulahir",
             "Cemaziyelevvel", "Cemaziyelahir", "Recep", "Saban",
@@ -16,6 +28,10 @@ public class ExtraTimesCalculator {
     };
 
     public ExtraTimes calculate(PrayerTimes today) {
+        return calculate(today, 45, TeheccudMethod.LAST_THIRD);
+    }
+
+    public ExtraTimes calculate(PrayerTimes today, int zevalOffsetMin, TeheccudMethod teheccudMethod) {
         int gunes = today.getGunes();
         int ogle = today.getOgle();
         int aksam = today.getAksam();
@@ -23,7 +39,7 @@ public class ExtraTimesCalculator {
 
         int israk = normalize(gunes + 45);
         int duha = normalize(gunes + ((ogle - gunes) / 3));
-        int zeval = normalize(ogle - 45);
+        int zeval = normalize(ogle - zevalOffsetMin);
         int isfirar = normalize(aksam - 45);
 
         int gunduzSuresi = aksam - gunes;
@@ -38,7 +54,14 @@ public class ExtraTimesCalculator {
         }
 
         int geceYarisi = normalize(aksam + (geceSuresi / 2));
-        int teheccud = normalize(aksam + ((geceSuresi * 2) / 3));
+        int teheccud;
+        if (teheccudMethod == TeheccudMethod.SECOND_HALF) {
+            teheccud = geceYarisi;
+        } else if (teheccudMethod == TeheccudMethod.LAST_SIXTH) {
+            teheccud = normalize(aksam + ((geceSuresi * 5) / 6));
+        } else {
+            teheccud = normalize(aksam + ((geceSuresi * 2) / 3));
+        }
         String hicri = toHijriDate(today.getYear(), today.getMonth(), today.getDay());
 
         return new ExtraTimes(

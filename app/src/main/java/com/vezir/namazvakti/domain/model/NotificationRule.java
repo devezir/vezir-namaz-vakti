@@ -20,7 +20,8 @@ public class NotificationRule {
         ZEVAL("Zeval", true),
         ISFIRAR("İsfirar-ı Şems", true),
         MIDNIGHT("Gece Yarısı", true),
-        TEHECCUD("Teheccüd", true);
+        TEHECCUD("Teheccüd Başlangıcı", true),
+        TEHECCUD_MID("Teheccüd Ortası", true);
 
         public final String label;
         public final boolean isExtra;
@@ -139,6 +140,11 @@ public class NotificationRule {
     }
 
     public int resolveBaseMinute(PrayerTimes times, ExtraTimesCalculator extraCalc) {
+        return resolveBaseMinute(times, extraCalc, 45, ExtraTimesCalculator.TeheccudMethod.LAST_THIRD);
+    }
+
+    public int resolveBaseMinute(PrayerTimes times, ExtraTimesCalculator extraCalc,
+                                 int zevalOffsetMin, ExtraTimesCalculator.TeheccudMethod teheccudMethod) {
         if (!target.isExtra) {
             switch (target) {
                 case IMSAK: return times.getImsak();
@@ -149,7 +155,7 @@ public class NotificationRule {
                 case YATSI: return times.getYatsi();
             }
         }
-        ExtraTimes extra = extraCalc.calculate(times);
+        ExtraTimes extra = extraCalc.calculate(times, zevalOffsetMin, teheccudMethod);
         switch (target) {
             case ISRAK: return extra.getIsrak();
             case DUHA: return extra.getDuha();
@@ -157,6 +163,15 @@ public class NotificationRule {
             case ISFIRAR: return extra.getIsfirar();
             case MIDNIGHT: return extra.getGeceYarisi();
             case TEHECCUD: return extra.getTeheccud();
+            case TEHECCUD_MID: {
+                int start = extra.getTeheccud();
+                int end = times.getImsak();
+                int dur = end - start;
+                if (dur < 0) {
+                    dur += 1440;
+                }
+                return (start + dur / 2) % 1440;
+            }
             default: return times.getImsak();
         }
     }

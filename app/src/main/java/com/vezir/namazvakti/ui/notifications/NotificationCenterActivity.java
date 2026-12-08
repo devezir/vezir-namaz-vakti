@@ -74,6 +74,28 @@ public class NotificationCenterActivity extends Activity {
         addFormContainer.setOrientation(LinearLayout.VERTICAL);
         root.addView(addFormContainer);
 
+        Button isfirarQuickBtn = new Button(this);
+        isfirarQuickBtn.setText("+ İkindi Kerahat Öncesi Uyar (İsfirar − 15 dk)");
+        isfirarQuickBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                store.addRule(new NotificationRule(
+                        UUID.randomUUID().toString(),
+                        NotificationRule.RuleTarget.ISFIRAR,
+                        NotificationRule.TimingDirection.BEFORE,
+                        15,
+                        NotificationRule.AlertType.SOUND_NOTIFICATION,
+                        NotificationRule.DayFilter.EVERY_DAY,
+                        true
+                ));
+                BootCompletedReceiver.scheduleNextPrayerAlarm(NotificationCenterActivity.this);
+                Toast.makeText(NotificationCenterActivity.this,
+                        "İsfirar'dan 15 dk önce uyarı kuralı eklendi.", Toast.LENGTH_SHORT).show();
+                renderAll();
+            }
+        });
+        root.addView(isfirarQuickBtn);
+
         quickStartBtn = new Button(this);
         quickStartBtn.setText("Hızlı Başlangıç: 6 Vakit Tam Vaktinde Bildirim Ekle");
         quickStartBtn.setOnClickListener(new View.OnClickListener() {

@@ -44,7 +44,9 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.TimeZone;
 
 /**
@@ -64,13 +66,16 @@ public class MainActivity extends Activity {
     private ThemeHelper.Palette palette;
     private TextView headerText;
     private TextView countdownText;
+    private TextView statusBannerText;
     private TextView alarmWarningText;
     private LinearLayout timesContainer;
     private LinearLayout extraContainer;
     private Button syncButton;
 
     private final Handler countdownHandler = new Handler(Looper.getMainLooper());
+    private final Set<String> expandedExtraKeys = new HashSet<String>();
     private PrayerComparison lastComparison;
+    private ExtraTimes lastActiveExtra;
     private ViewMode lastMode = ViewMode.COMPARISON;
     private PrimarySource lastPrimary = PrimarySource.DIYANET;
     private int dayOffset = 0;
@@ -192,9 +197,22 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        cdLp.setMargins(0, 0, 0, 12);
+        cdLp.setMargins(0, 0, 0, 10);
         countdownText.setLayoutParams(cdLp);
         root.addView(countdownText);
+
+        statusBannerText = new TextView(this);
+        statusBannerText.setTextSize(13);
+        statusBannerText.setTypeface(null, Typeface.BOLD);
+        statusBannerText.setPadding(24, 14, 24, 14);
+        LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        stLp.setMargins(0, 0, 0, 12);
+        statusBannerText.setLayoutParams(stLp);
+        statusBannerText.setVisibility(View.GONE);
+        root.addView(statusBannerText);
 
         alarmWarningText = new TextView(this);
         alarmWarningText.setText("Tam zamanlı alarm izni kapalı — Vakit bildirimleri gecikebilir (Açmak için dokunun)");
@@ -411,25 +429,34 @@ public class MainActivity extends Activity {
                 PrayerTimes.PrayerType.AKSAM,
                 PrayerTimes.PrayerType.YATSI
         };
-        String[] labels = {"İmsak", "Güneş", "Öğle", "İkindi", "Akşam", "Yatsı"};
+        boolean isFriday = targetDay.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY;
+        String[] labels = {"İmsak", "Güneş", isFriday ? "Öğle (Cuma)" : "Öğle", "İkindi", "Akşam", "Yatsı"};
 
         PrayerTimes activeTimes = PrayerSourceResolver.resolveActiveTimes(cmp, mode, primary);
         PrayerTimes.PrayerType nextType = (dayOffset == 0) ? findNextPrayerType(cmp, mode, now) : null;
 
-        ExtraTimes mathExtra = extraCalculator.calculate(cmp.getMathematical());
+        int zevalMin = prefs.getZevalOffsetMinutes();
+        ExtraTimesCalculator.TeheccudMethod teheccudMethod = prefs.getTeheccudMethod();
+        ExtraTimes mathExtra = extraCalculator.calculate(cmp.getMathematical(), zevalMin, teheccudMethod);
         ExtraTimes diyExtra = cmp.getDiyanet() != null
-                ? extraCalculator.calculate(cmp.getDiyanet())
+                ? extraCalculator.calculate(cmp.getDiyanet(), zevalMin, teheccudMethod)
                 : null;
         ExtraTimes activeExtra = PrayerSourceResolver.isUsingDiyanet(cmp, mode, primary) && diyExtra != null
                 ? diyExtra
                 : mathExtra;
+        if (dayOffset == 0) {
+            lastActiveExtra = activeExtra;
+            updateStatusBanner();
+        } else if (statusBannerText != null) {
+            statusBannerText.setVisibility(View.GONE);
+        }
 
         List<TimelineRow> timeline = new ArrayList<TimelineRow>();
         for (int i = 0; i < types.length; i++) {
             int mathMin = cmp.getMathematical().getTime(types[i]);
             int diyMin = cmp.getDiyanet() != null ? cmp.getDiyanet().getTime(types[i]) : -1;
             int sortMin = activeTimes.getTime(types[i]);
-            timeline.add(new TimelineRow(labels[i], mathMin, diyMin, sortMin, false, types[i] == nextType));
+            timeline.add(new TimelineRow(null, labels[i], mathMin, diyMin, sortMin, false, types[i] == nextType));
         }
 
         if (prefs.isShowExtraTimes()) {
@@ -460,34 +487,46 @@ public class MainActivity extends Activity {
 
         extraContainer.removeAllViews();
         if (prefs.isShowExtraTimes()) {
-            List<String[]> separateRows = new ArrayList<String[]>();
+            List<SeparateExtraRow> separateRows = new ArrayList<SeparateExtraRow>();
             if (isSeparateExtra(AppPrefs.ExtraItem.HIJRI)) {
-                separateRows.add(new String[]{"Hicri Tarih", activeExtra.getHicriTarih()});
+                separateRows.add(new SeparateExtraRow(AppPrefs.ExtraItem.HIJRI, "Hicri Tarih", activeExtra.getHicriTarih()));
             }
             if (isSeparateExtra(AppPrefs.ExtraItem.ISRAK)) {
-                separateRows.add(new String[]{"İşrak", PrayerTimes.formatMinutes(activeExtra.getIsrak())});
+                separateRows.add(new SeparateExtraRow(AppPrefs.ExtraItem.ISRAK, "İşrak", PrayerTimes.formatMinutes(activeExtra.getIsrak())));
             }
             if (isSeparateExtra(AppPrefs.ExtraItem.DUHA)) {
-                separateRows.add(new String[]{"Duha (Kuşluk)", PrayerTimes.formatMinutes(activeExtra.getDuha())});
+                String duhaRange = PrayerTimes.formatMinutes(activeExtra.getIsrak())
+                        + " – " + PrayerTimes.formatMinutes(activeExtra.getZeval())
+                        + " (Efdal: " + PrayerTimes.formatMinutes(activeExtra.getDuha()) + ")";
+                separateRows.add(new SeparateExtraRow(AppPrefs.ExtraItem.DUHA, "Duha (Kuşluk)", duhaRange));
             }
             if (isSeparateExtra(AppPrefs.ExtraItem.ZEVAL)) {
-                separateRows.add(new String[]{"Zeval (Öğle Kerahati)", PrayerTimes.formatMinutes(activeExtra.getZeval())});
+                separateRows.add(new SeparateExtraRow(AppPrefs.ExtraItem.ZEVAL, "Zeval (Öğle Kerahati)", PrayerTimes.formatMinutes(activeExtra.getZeval())));
             }
             if (isSeparateExtra(AppPrefs.ExtraItem.ISFIRAR)) {
-                separateRows.add(new String[]{"İsfirar-ı Şems (Akşam Kerahati)", PrayerTimes.formatMinutes(activeExtra.getIsfirar())});
+                separateRows.add(new SeparateExtraRow(AppPrefs.ExtraItem.ISFIRAR, "İsfirar-ı Şems (Akşam Kerahati)", PrayerTimes.formatMinutes(activeExtra.getIsfirar())));
             }
             if (isSeparateExtra(AppPrefs.ExtraItem.MIDNIGHT)) {
-                separateRows.add(new String[]{"Gece Yarısı", PrayerTimes.formatMinutes(activeExtra.getGeceYarisi())});
+                separateRows.add(new SeparateExtraRow(AppPrefs.ExtraItem.MIDNIGHT, "Gece Yarısı", PrayerTimes.formatMinutes(activeExtra.getGeceYarisi())));
             }
             if (isSeparateExtra(AppPrefs.ExtraItem.TEHECCUD)) {
-                separateRows.add(new String[]{"Teheccüd (Seher)", PrayerTimes.formatMinutes(activeExtra.getTeheccud())});
+                int tStart = activeExtra.getTeheccud();
+                int tEnd = activeTimes.getImsak();
+                int tDur = tEnd - tStart;
+                if (tDur < 0) {
+                    tDur += 1440;
+                }
+                String tRange = PrayerTimes.formatMinutes(tStart) + " – " + PrayerTimes.formatMinutes(tEnd)
+                        + " (" + (tDur / 60) + "s " + (tDur % 60) + "dk)";
+                separateRows.add(new SeparateExtraRow(AppPrefs.ExtraItem.TEHECCUD, "Teheccüd (Seher)", tRange));
             }
             if (isSeparateExtra(AppPrefs.ExtraItem.DURATION)) {
-                separateRows.add(new String[]{
+                separateRows.add(new SeparateExtraRow(
+                        AppPrefs.ExtraItem.DURATION,
                         "Gündüz / Gece Süresi",
                         (activeExtra.getGunduzSuresiDk() / 60) + "s " + (activeExtra.getGunduzSuresiDk() % 60) + "dk / "
                                 + (activeExtra.getGeceSuresiDk() / 60) + "s " + (activeExtra.getGeceSuresiDk() % 60) + "dk"
-                });
+                ));
             }
 
             if (!separateRows.isEmpty()) {
@@ -498,10 +537,22 @@ public class MainActivity extends Activity {
                 title.setTextColor(palette.textPrimary);
                 title.setPadding(0, 0, 0, 12);
                 extraContainer.addView(title);
-                for (String[] pair : separateRows) {
-                    addSimpleRow(extraContainer, pair[0], pair[1]);
+                for (SeparateExtraRow se : separateRows) {
+                    addExtraRowWithAccordion(extraContainer, se.item, se.label, se.value);
                 }
             }
+        }
+    }
+
+    private static final class SeparateExtraRow {
+        final AppPrefs.ExtraItem item;
+        final String label;
+        final String value;
+
+        SeparateExtraRow(AppPrefs.ExtraItem item, String label, String value) {
+            this.item = item;
+            this.label = label;
+            this.value = value;
         }
     }
 
@@ -512,11 +563,12 @@ public class MainActivity extends Activity {
     private void addInlineExtraIfEnabled(List<TimelineRow> list, AppPrefs.ExtraItem item,
                                          String label, int mathMin, int diyMin, int sortMin) {
         if (prefs.isExtraItemEnabled(item) && prefs.isExtraItemInline(item)) {
-            list.add(new TimelineRow("· " + label, mathMin, diyMin, sortMin, true, false));
+            list.add(new TimelineRow(item, "· " + label + " (?)", mathMin, diyMin, sortMin, true, false));
         }
     }
 
     private static final class TimelineRow {
+        final AppPrefs.ExtraItem extraItem;
         final String label;
         final int mathMinutes;
         final int diyMinutes;
@@ -524,8 +576,9 @@ public class MainActivity extends Activity {
         final boolean isExtra;
         final boolean isNext;
 
-        TimelineRow(String label, int mathMinutes, int diyMinutes,
+        TimelineRow(AppPrefs.ExtraItem extraItem, String label, int mathMinutes, int diyMinutes,
                     int sortMinutes, boolean isExtra, boolean isNext) {
+            this.extraItem = extraItem;
             this.label = label;
             this.mathMinutes = mathMinutes;
             this.diyMinutes = diyMinutes;
@@ -577,6 +630,158 @@ public class MainActivity extends Activity {
             row.addView(createCell(diyStr, 1.0f, Gravity.END, boldTime, textColor));
         }
         timesContainer.addView(row);
+        if (item.isExtra && item.extraItem != null) {
+            attachExtraAccordion(timesContainer, row, "inline_" + item.extraItem.name(), item.extraItem);
+        }
+    }
+
+    private void addExtraRowWithAccordion(LinearLayout target, AppPrefs.ExtraItem item,
+                                          String label, String value) {
+        LinearLayout row = createRowContainer(palette.cardBg);
+        TextView left = new TextView(this);
+        left.setText(label + " (?)");
+        left.setTypeface(null, Typeface.BOLD);
+        left.setTextSize(15);
+        left.setTextColor(palette.textPrimary);
+        left.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView right = new TextView(this);
+        right.setText(value);
+        right.setTextSize(15);
+        right.setTextColor(palette.textPrimary);
+
+        row.addView(left);
+        row.addView(right);
+        target.addView(row);
+        attachExtraAccordion(target, row, "sep_" + item.name(), item);
+    }
+
+    private void attachExtraAccordion(LinearLayout target, View rowView,
+                                      final String key, AppPrefs.ExtraItem item) {
+        final TextView infoView = new TextView(this);
+        infoView.setText(getExtraExplanation(item));
+        infoView.setTextSize(13);
+        infoView.setTextColor(palette.textSecondary);
+        infoView.setBackgroundColor(palette.cardAltBg);
+        infoView.setPadding(28, 14, 28, 16);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        lp.setMargins(0, 0, 0, 8);
+        infoView.setLayoutParams(lp);
+        infoView.setVisibility(expandedExtraKeys.contains(key) ? View.VISIBLE : View.GONE);
+        target.addView(infoView);
+
+        rowView.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (expandedExtraKeys.contains(key)) {
+                    expandedExtraKeys.remove(key);
+                    infoView.setVisibility(View.GONE);
+                } else {
+                    expandedExtraKeys.add(key);
+                    infoView.setVisibility(View.VISIBLE);
+                }
+            }
+        });
+    }
+
+    private String getExtraExplanation(AppPrefs.ExtraItem item) {
+        switch (item) {
+            case HIJRI:
+                return "Kameri aylara dayalı Hicri takvim tarihidir.";
+            case ISRAK:
+                return "Güneş doğduktan ~45 dk sonra sabah kerahatinin bitip İşrak (ve nafile/kaza) vaktinin başladığı andır.";
+            case DUHA:
+                return "İşrak vaktinden Zeval'e kadar süren Kuşluk namazı vaktidir. Efdal vakit gündüzün dörtte biri geçtikten sonradır.";
+            case ZEVAL:
+                return "Öğle namazı öncesi güneşin tam tepe noktasına ulaştığı kerahat vaktidir (Ayarlar'dan 45 dk ihtiyatlı veya 10 dk Diyanet seçilebilir). Bu sürede namaz kılınmaz.";
+            case ISFIRAR:
+                return "Güneş batmadan ~45 dk önce ışığının sarardığı akşam kerahati başlangıcıdır. Kaza ve nafile kılınmaz; o günün ikindisi henüz kılınmadıysa güneş batmadan kılınır.";
+            case MIDNIGHT:
+                return "Akşam ile İmsak arasındaki Şer'î gecenin tam orta noktasıdır (00:00 değildir). Yatsı'nın tercih edilen son sınırı kabul edilir.";
+            case TEHECCUD:
+                return "Şer'î gecenin son dilimi (varsayılan son 1/3) ile İmsak arasındaki seher/teheccüd vaktidir.";
+            case DURATION:
+                return "Güneş–Akşam arası gündüz süresi ile Akşam–İmsak arası Şer'î gece süresini gösterir.";
+            default:
+                return "";
+        }
+    }
+
+    private void updateStatusBanner() {
+        if (statusBannerText == null || lastComparison == null || lastActiveExtra == null || dayOffset != 0) {
+            return;
+        }
+        Calendar now = Calendar.getInstance();
+        int nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        PrayerTimes active = resolveActiveTimes(lastComparison, lastMode);
+
+        int gunes = active.getGunes();
+        int israk = lastActiveExtra.getIsrak();
+        int zeval = lastActiveExtra.getZeval();
+        int ogle = active.getOgle();
+        int ikindi = active.getIkindi();
+        int isfirar = lastActiveExtra.getIsfirar();
+        int aksam = active.getAksam();
+        int yatsi = active.getYatsi();
+        int geceYarisi = lastActiveExtra.getGeceYarisi();
+        int teheccud = lastActiveExtra.getTeheccud();
+        int imsak = active.getImsak();
+
+        if (isWithinCircular(nowMin, gunes, israk)) {
+            showAmberBanner("⚠ Kerahat Vakti (Sabah) — İşrak'a " + formatRemainingMin(nowMin, israk) + " • Nafile/kaza kılınmaz");
+        } else if (isWithinCircular(nowMin, zeval, ogle)) {
+            showAmberBanner("⚠ Kerahat Vakti (Zeval) — Öğle'ye " + formatRemainingMin(nowMin, ogle) + " • Namaz kılınmaz");
+        } else if (isWithinCircular(nowMin, isfirar, aksam)) {
+            showAmberBanner("⚠ Kerahat Vakti (İsfirar) — Akşam'a " + formatRemainingMin(nowMin, aksam) + " • Nafile/kaza kılınmaz");
+        } else if (isWithinCircular(nowMin, ikindi, isfirar)) {
+            showInfoBanner("İkindi kerahate (İsfirar) kalan: " + formatRemainingMin(nowMin, isfirar));
+        } else if (isWithinCircular(nowMin, teheccud, imsak)) {
+            showInfoBanner("Teheccüd / Seher vakti — İmsak'a " + formatRemainingMin(nowMin, imsak));
+        } else if (isWithinCircular(nowMin, yatsi, geceYarisi)) {
+            showInfoBanner("Şer'î Gece Yarısına kalan: " + formatRemainingMin(nowMin, geceYarisi));
+        } else {
+            statusBannerText.setVisibility(View.GONE);
+        }
+    }
+
+    private boolean isWithinCircular(int nowMin, int startMin, int endMin) {
+        if (startMin == endMin) {
+            return false;
+        }
+        if (startMin < endMin) {
+            return nowMin >= startMin && nowMin < endMin;
+        }
+        return nowMin >= startMin || nowMin < endMin;
+    }
+
+    private String formatRemainingMin(int nowMin, int targetMin) {
+        int diff = targetMin - nowMin;
+        if (diff < 0) {
+            diff += 1440;
+        }
+        int h = diff / 60;
+        int m = diff % 60;
+        if (h > 0) {
+            return h + " sa " + m + " dk";
+        }
+        return m + " dk";
+    }
+
+    private void showAmberBanner(String msg) {
+        statusBannerText.setText(msg);
+        statusBannerText.setTextColor(Color.parseColor("#856404"));
+        statusBannerText.setBackgroundColor(Color.parseColor("#FFF3CD"));
+        statusBannerText.setVisibility(View.VISIBLE);
+    }
+
+    private void showInfoBanner(String msg) {
+        statusBannerText.setText(msg);
+        statusBannerText.setTextColor(palette.textAccent);
+        statusBannerText.setBackgroundColor(palette.nextRowBg);
+        statusBannerText.setVisibility(View.VISIBLE);
     }
 
     private PrayerTimes resolveActiveTimes(PrayerComparison cmp, ViewMode mode) {
@@ -668,33 +873,6 @@ public class MainActivity extends Activity {
         } else {
             row.addView(createCell("Vakit", 1.0f, Gravity.START, true, palette.textPrimary));
             row.addView(createCell("Diy", 1.0f, Gravity.END, true, palette.textPrimary));
-        }
-        timesContainer.addView(row);
-    }
-
-    private void addPrayerRow(String label, PrayerTimes.PrayerType type,
-                              PrayerComparison cmp, ViewMode mode, boolean isNext) {
-        int bgColor = isNext ? Color.parseColor("#EEF6FF") : Color.WHITE;
-        int textColor = isNext ? Color.parseColor("#0F4C81") : Color.parseColor("#111827");
-        LinearLayout row = createRowContainer(bgColor);
-
-        String mathStr = PrayerTimes.formatMinutes(cmp.getMathematical().getTime(type));
-        String diyStr = cmp.getDiyanet() != null
-                ? PrayerTimes.formatMinutes(cmp.getDiyanet().getTime(type))
-                : "--:--";
-
-        if (mode == ViewMode.COMPARISON) {
-            String diffStr = cmp.hasBoth() ? cmp.formatDifference(type) : "-";
-            row.addView(createCell(label, 1.2f, Gravity.START, true, textColor));
-            row.addView(createCell(mathStr, 1.0f, Gravity.CENTER_HORIZONTAL, isNext, textColor));
-            row.addView(createCell(diyStr, 1.0f, Gravity.CENTER_HORIZONTAL, isNext, textColor));
-            row.addView(createCell(diffStr, 0.9f, Gravity.END, isNext, Color.parseColor("#475569")));
-        } else if (mode == ViewMode.MATHEMATICAL_ONLY) {
-            row.addView(createCell(label, 1.0f, Gravity.START, true, textColor));
-            row.addView(createCell(mathStr, 1.0f, Gravity.END, isNext, textColor));
-        } else {
-            row.addView(createCell(label, 1.0f, Gravity.START, true, textColor));
-            row.addView(createCell(diyStr, 1.0f, Gravity.END, isNext, textColor));
         }
         timesContainer.addView(row);
     }

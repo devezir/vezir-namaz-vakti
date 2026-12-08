@@ -24,6 +24,7 @@ import com.vezir.namazvakti.BuildConfig;
 import com.vezir.namazvakti.data.local.AppPrefs;
 import com.vezir.namazvakti.data.location.DistrictCatalog;
 import com.vezir.namazvakti.data.location.TurkishCities;
+import com.vezir.namazvakti.domain.calc.ExtraTimesCalculator;
 import com.vezir.namazvakti.domain.model.PrimarySource;
 import com.vezir.namazvakti.domain.model.ViewMode;
 import com.vezir.namazvakti.platform.update.UpdateChecker;
@@ -330,6 +331,50 @@ public class SettingsActivity extends Activity {
         }
         root.addView(widgetThemeGroup);
 
+        TextView zevalTitle = new TextView(this);
+        zevalTitle.setText("Zeval (Öğle Kerahati) Süresi");
+        zevalTitle.setTextSize(16);
+        zevalTitle.setTypeface(null, Typeface.BOLD);
+        zevalTitle.setPadding(0, 12, 0, 6);
+        root.addView(zevalTitle);
+
+        final RadioGroup zevalGroup = new RadioGroup(this);
+        final RadioButton rbZeval45 = new RadioButton(this);
+        rbZeval45.setText("45 dk (İhtiyatlı — Varsayılan)");
+        final RadioButton rbZeval10 = new RadioButton(this);
+        rbZeval10.setText("10 dk (Diyanet Resmi Görüşü)");
+        zevalGroup.addView(rbZeval45);
+        zevalGroup.addView(rbZeval10);
+        if (prefs.getZevalOffsetMinutes() == 10) {
+            rbZeval10.setChecked(true);
+        } else {
+            rbZeval45.setChecked(true);
+        }
+        root.addView(zevalGroup);
+
+        TextView teheccudTitle = new TextView(this);
+        teheccudTitle.setText("Teheccüd Hesaplama Yöntemi");
+        teheccudTitle.setTextSize(16);
+        teheccudTitle.setTypeface(null, Typeface.BOLD);
+        teheccudTitle.setPadding(0, 12, 0, 6);
+        root.addView(teheccudTitle);
+
+        final RadioGroup teheccudGroup = new RadioGroup(this);
+        final ExtraTimesCalculator.TeheccudMethod[] teheccudMethods =
+                ExtraTimesCalculator.TeheccudMethod.values();
+        final RadioButton[] teheccudButtons = new RadioButton[teheccudMethods.length];
+        ExtraTimesCalculator.TeheccudMethod currentTeheccud = prefs.getTeheccudMethod();
+        for (int i = 0; i < teheccudMethods.length; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setText(teheccudMethods[i].label);
+            teheccudButtons[i] = rb;
+            teheccudGroup.addView(rb);
+            if (teheccudMethods[i] == currentTeheccud) {
+                rb.setChecked(true);
+            }
+        }
+        root.addView(teheccudGroup);
+
         Button saveBtn = new Button(this);
         saveBtn.setText("Kaydet");
         LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
@@ -386,6 +431,13 @@ public class SettingsActivity extends Activity {
                 for (int i = 0; i < widgetThemeButtons.length; i++) {
                     if (widgetThemeButtons[i].isChecked()) {
                         prefs.setWidgetTheme(widgetThemes[i]);
+                        break;
+                    }
+                }
+                prefs.setZevalOffsetMinutes(rbZeval10.isChecked() ? 10 : 45);
+                for (int i = 0; i < teheccudButtons.length; i++) {
+                    if (teheccudButtons[i].isChecked()) {
+                        prefs.setTeheccudMethod(teheccudMethods[i]);
                         break;
                     }
                 }
