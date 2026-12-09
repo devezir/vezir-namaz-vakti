@@ -1,0 +1,73 @@
+# Gizlilik Politikası — Vezir Namaz Vakti
+
+**Son Güncelleme:** 09.12.2026  
+**Geliştirici:** Vezir (`devezir`)  
+**İletişim / Destek:** https://github.com/devezir/vezir-namaz-vakti/issues
+
+Bu gizlilik politikası, **Vezir Namaz Vakti** Android uygulamasının hangi verilere eriştiğini ve bunları nasıl işlediğini açıklar.
+
+## 1. Toplanan veya İşlenen Veriler
+Vezir Namaz Vakti **kullanıcı hesabı istemez, reklam göstermez, analitik/izleme SDK'sı içermez** ve kişisel verilerinizi geliştirici sunucularında saklamaz.
+
+* **Yaklaşık Konum (`ACCESS_COARSE_LOCATION` — İsteğe Bağlı):**
+  * Yalnızca cihaz üzerinde astronomik namaz vakitlerini hesaplamak ve Diyanet il/ilçe kodunu eşleştirmek için kullanılır (GPS / hassas konum istenmez).
+  * Konum bilginiz geliştirici sunucularına gönderilmez, üçüncü taraflarla paylaşılmaz ve reklam amacıyla kullanılmaz.
+  * İzin verilmezse uygulama manuel il/ilçe seçimiyle tam olarak çalışmaya devam eder.
+* **Yerel Ayarlar ve Kurallar:**
+  * Seçtiğiniz il/ilçe, görünüm modu, tema tercihi, bildirim/alarm kuralları ve önbelleğe alınan Diyanet vakitleri yalnızca kendi cihazınızda (`SharedPreferences` ve yerel `SQLite`) saklanır.
+
+## 2. Üçüncü Taraf Ağ İstekleri
+* **Diyanet Vakitleri (`ezanvakti.emushaf.net`):** Yalnızca seçtiğiniz ilçe koduna ait günlük/aylık namaz vakitlerini indirmek için HTTPS isteği yapılır; kişisel veri veya cihaz kimliği gönderilmez.
+* **İl/İlçe Adı Çözümleme (`Android Geocoder`):** Otomatik konum modunda yaklaşık koordinatın il/ilçe adını bulmak için Android'in yerleşik konum çözücüsü kullanılır.
+
+## 3. İzinlerin Kullanım Amacı
+* `ACCESS_COARSE_LOCATION`: Bulunduğunuz şehre göre vakit hesaplamak ve ilçeyi otomatik seçmek.
+* `POST_NOTIFICATIONS`: Kurduğunuz namaz vakti bildirimlerini ve alarmları göstermek.
+* `SCHEDULE_EXACT_ALARM`: Kurduğunuz vakit hatırlatıcılarının ve çalar saat alarmlarının tam dakikasında çalışmasını sağlamak.
+* `USE_FULL_SCREEN_INTENT`: Yalnızca kullanıcı tarafından etkinleştirilen *Çalar Saat Alarmı* kurallarında kilit ekranı üzerinde alarm ekranını göstermek.
+* `RECEIVE_BOOT_COMPLETED`: Telefon yeniden başlatıldığında kurduğunuz alarmları yeniden zamanlamak.
+* `INTERNET` / `ACCESS_NETWORK_STATE`: Diyanet vakitlerini güncellemek.
+
+## 4. Çocukların Gizliliği
+Uygulama hiçbir kişisel veri toplamadığı için çocuklardan bilerek kişisel veri toplamaz.
+
+## 5. Değişiklikler
+Bu politika güncellendiğinde en güncel sürüm bu sayfada yayınlanır.
+
+---
+
+# Privacy Policy — Vezir Namaz Vakti
+
+**Last Updated:** 2026-12-09  
+**Developer:** Vezir (`devezir`)  
+**Contact / Support:** https://github.com/devezir/vezir-namaz-vakti/issues
+
+This privacy policy explains what information **Vezir Namaz Vakti** accesses and how it is handled.
+
+## 1. Data Collection and Processing
+Vezir Namaz Vakti **does not require an account, displays no ads, contains no analytics or tracking SDKs**, and does not store your personal data on developer servers.
+
+* **Approximate Location (`ACCESS_COARSE_LOCATION` — Optional):**
+  * Used solely on your device to calculate astronomical prayer times and match your city/district for Diyanet schedules (precise GPS location is never requested).
+  * Your location is never sent to developer servers, never shared with third parties, and never used for advertising.
+  * If permission is denied, the app continues to work fully using manual city/district selection.
+* **Local Preferences and Schedules:**
+  * Selected city/district, display mode, theme preference, notification/alarm rules, and cached prayer times are stored locally on your device (`SharedPreferences` and local `SQLite`).
+
+## 2. Network Requests
+* **Prayer Time Schedules (`ezanvakti.emushaf.net`):** HTTPS requests are made solely to fetch prayer times for the selected district ID; no personal identifiers or tracking data are sent.
+* **Geocoding (`Android Geocoder`):** When automatic district detection is enabled, Android's built-in geocoder resolves approximate coordinates into city/district names.
+
+## 3. Permissions Used
+* `ACCESS_COARSE_LOCATION`: Calculate local prayer times and detect your city/district automatically.
+* `POST_NOTIFICATIONS`: Display user-configured prayer notifications and alarms.
+* `SCHEDULE_EXACT_ALARM`: Trigger user-configured prayer reminders and alarm-clock alerts on time.
+* `USE_FULL_SCREEN_INTENT`: Display the full-screen alarm UI over the lock screen strictly for user-configured *Alarm Clock* rules.
+* `RECEIVE_BOOT_COMPLETED`: Reschedule user-configured alarms after device reboot.
+* `INTERNET` / `ACCESS_NETWORK_STATE`: Fetch and update Diyanet prayer schedules.
+
+## 4. Children's Privacy
+The app does not knowingly collect any personal information from children or any other users.
+
+## 5. Changes
+Any updates to this policy will be published on this page.
