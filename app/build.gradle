@@ -4,14 +4,14 @@ plugins {
 
 android {
     namespace 'com.vezir.namazvakti'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId "com.vezir.namazvakti"
         minSdk 21
-        targetSdk 35
-        versionCode 16
-        versionName "1.0.0-alpha.16"
+        targetSdk 36
+        versionCode 17
+        versionName "1.0.0-beta.1"
     }
 
     buildFeatures {

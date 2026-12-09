@@ -11,7 +11,7 @@ Vezir Namaz Vakti **kullanıcı hesabı istemez, reklam göstermez, analitik/izl
 
 * **Yaklaşık Konum (`ACCESS_COARSE_LOCATION` — İsteğe Bağlı):**
   * Yalnızca cihaz üzerinde astronomik namaz vakitlerini hesaplamak ve Diyanet il/ilçe kodunu eşleştirmek için kullanılır (GPS / hassas konum istenmez).
-  * Konum bilginiz geliştirici sunucularına gönderilmez, üçüncü taraflarla paylaşılmaz ve reklam amacıyla kullanılmaz.
+  * Otomatik ilçe tespiti açıkken, yaklaşık koordinat adres/ilçe çözümlemesi amacıyla **Android `Geocoder` / Google Play Hizmetleri** tarafından geçici olarak işlenebilir; geliştirici sunucularına gönderilmez, saklanmaz ve reklam amacıyla kullanılmaz.
   * İzin verilmezse uygulama manuel il/ilçe seçimiyle tam olarak çalışmaya devam eder.
 * **Yerel Ayarlar ve Kurallar:**
   * Seçtiğiniz il/ilçe, görünüm modu, tema tercihi, bildirim/alarm kuralları ve önbelleğe alınan Diyanet vakitleri yalnızca kendi cihazınızda (`SharedPreferences` ve yerel `SQLite`) saklanır.
@@ -31,7 +31,10 @@ Vezir Namaz Vakti **kullanıcı hesabı istemez, reklam göstermez, analitik/izl
 ## 4. Çocukların Gizliliği
 Uygulama hiçbir kişisel veri toplamadığı için çocuklardan bilerek kişisel veri toplamaz.
 
-## 5. Değişiklikler
+## 5. Bağımsızlık Beyanı
+Vezir Namaz Vakti **bağımsız bir uygulamadır**; Diyanet İşleri Başkanlığı ile resmî bir bağlantısı veya ortaklığı yoktur. Uygulamadaki vakitler bilgilendirme amaçlıdır.
+
+## 6. Değişiklikler
 Bu politika güncellendiğinde en güncel sürüm bu sayfada yayınlanır.
 
 ---
@@ -49,7 +52,7 @@ Vezir Namaz Vakti **does not require an account, displays no ads, contains no an
 
 * **Approximate Location (`ACCESS_COARSE_LOCATION` — Optional):**
   * Used solely on your device to calculate astronomical prayer times and match your city/district for Diyanet schedules (precise GPS location is never requested).
-  * Your location is never sent to developer servers, never shared with third parties, and never used for advertising.
+  * When automatic district detection is enabled, approximate coordinates may be temporarily processed by **Android `Geocoder` / Google Play Services** solely for city/district resolution; they are never sent to developer servers, never stored remotely, and never used for advertising.
   * If permission is denied, the app continues to work fully using manual city/district selection.
 * **Local Preferences and Schedules:**
   * Selected city/district, display mode, theme preference, notification/alarm rules, and cached prayer times are stored locally on your device (`SharedPreferences` and local `SQLite`).
@@ -69,5 +72,8 @@ Vezir Namaz Vakti **does not require an account, displays no ads, contains no an
 ## 4. Children's Privacy
 The app does not knowingly collect any personal information from children or any other users.
 
-## 5. Changes
+## 5. Independence Disclaimer
+Vezir Namaz Vakti is an **independent application** and is not affiliated with or endorsed by the Presidency of Religious Affairs (Diyanet İşleri Başkanlığı). Prayer times are provided for informational purposes.
+
+## 6. Changes
 Any updates to this policy will be published on this page.

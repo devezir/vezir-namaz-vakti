@@ -16,7 +16,7 @@ import com.vezir.namazvakti.data.local.AppPrefs;
 import java.util.List;
 
 /**
- * Sistem / Acik / Koyu tema tercihine gore semantik renk token'lari ve
+ * Sistem / Acik / Koyu tema tercihine gore renk paleti ve
  * tum UI bilesenleri icin tutarli stiller saglar (WCAG AA kontrast uyumlu).
  */
 public final class ThemeHelper {

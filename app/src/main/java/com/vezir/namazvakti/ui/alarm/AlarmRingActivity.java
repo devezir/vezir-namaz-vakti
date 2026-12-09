@@ -89,9 +89,11 @@ public class AlarmRingActivity extends Activity {
         msgView.setPadding(0, 0, 0, 48);
         root.addView(msgView);
 
+        int minTouchPx = Math.round(48 * getResources().getDisplayMetrics().density);
         Button dismissBtn = new Button(this);
         dismissBtn.setText("Kapat");
         dismissBtn.setTextSize(18);
+        dismissBtn.setMinimumHeight(minTouchPx);
         LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -110,6 +112,7 @@ public class AlarmRingActivity extends Activity {
         Button snoozeBtn = new Button(this);
         snoozeBtn.setText("5 dk Ertele");
         snoozeBtn.setTextSize(16);
+        snoozeBtn.setMinimumHeight(minTouchPx);
         snoozeBtn.setLayoutParams(new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT

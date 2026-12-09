@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.provider.Settings;
+import com.vezir.namazvakti.R;
 import com.vezir.namazvakti.ui.main.MainActivity;
 
 /**
@@ -134,7 +135,7 @@ public class NotificationCompat {
                 ? new Notification.Builder(context, chId)
                 : new Notification.Builder(context);
 
-        builder.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+        builder.setSmallIcon(R.drawable.ic_stat_prayer)
                 .setContentTitle(title)
                 .setContentText(message)
                 .setContentIntent(contentIntent)

@@ -141,9 +141,13 @@ public class BootCompletedReceiver extends BroadcastReceiver {
 
         if (!batchRules.isEmpty()) {
             NotificationRule first = batchRules.get(0);
+            boolean hasAlarmClock = false;
             JSONArray batchJson = new JSONArray();
             try {
                 for (NotificationRule r : batchRules) {
+                    if (r.getAlertType() == NotificationRule.AlertType.ALARM_CLOCK) {
+                        hasAlarmClock = true;
+                    }
                     JSONObject o = new JSONObject();
                     o.put("name", r.getTarget().label);
                     o.put("detail", r.formatSummary() + " (" + earliestTimeStr + ")");
@@ -165,7 +169,11 @@ public class BootCompletedReceiver extends BroadcastReceiver {
             alarmIntent.putExtra(AlarmReceiver.EXTRA_IS_SNOOZE, false);
 
             PendingIntent pi = buildRulePendingIntent(app, alarmIntent);
-            AlarmCompat.scheduleExact(app, earliestMillis, pi);
+            if (hasAlarmClock) {
+                AlarmCompat.scheduleAlarmClock(app, earliestMillis, pi);
+            } else {
+                AlarmCompat.scheduleExact(app, earliestMillis, pi);
+            }
         } else {
             cancelScheduledRuleAlarm(app);
         }

@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
+import com.vezir.namazvakti.ui.main.MainActivity;
 
 /**
  * Farkli Android surumlerinde tam zamanli alarm yonetimi.
@@ -30,6 +31,28 @@ public class AlarmCompat {
                 context.startActivity(intent);
             } catch (Exception ignored) {
             }
+        }
+    }
+
+    public static void scheduleAlarmClock(Context context, long triggerAtMillis, PendingIntent operation) {
+        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 21) {
+            if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, operation);
+                return;
+            }
+            Intent showIntent = new Intent(context, MainActivity.class);
+            int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= 23) {
+                piFlags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            PendingIntent showPi = PendingIntent.getActivity(context, 0, showIntent, piFlags);
+            am.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAtMillis, showPi), operation);
+        } else {
+            scheduleExact(context, triggerAtMillis, operation);
         }
     }
 

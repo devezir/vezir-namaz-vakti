@@ -12,7 +12,7 @@ import com.vezir.namazvakti.platform.receiver.BootCompletedReceiver;
 import java.util.TimeZone;
 
 /**
- * Arka plan konum izni (ACCESS_BACKGROUND_LOCATION) istemeden, sistemin son bilinen
+ * Arka plan konum izni kullanmadan, sistemin son bilinen
  * kaba konumunu okuyarak seyahat sirasindaki sehir degisimlerini (>15 km) yakalar.
  */
 public final class LocationSyncHelper {

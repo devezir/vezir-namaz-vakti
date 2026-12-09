@@ -47,9 +47,10 @@ Aşağıdaki cevaplar uygulamanın gerçek çalışma şekliyle %100 uyumludur:
 
 * **Uygulamanız gerekli kullanıcı verilerinden herhangi birini topluyor veya paylaşıyor mu?**
   * **Yaklaşık Konum (Approximate Location):**
-    * **Toplanıyor mu?** Uygulama açıkken yalnızca cihaz üzerinde hesaplama ve şehir/ilçe eşleştirme için işlenir (sunucuda saklanmaz). *İhtiyatlı Play beyanı olarak "Evet — Yaklaşık Konum (Ephemeral / Geçici olarak işlenir)" seçilebilir veya sunucuya iletilmediği için "Uygulama işlevselliği" kapsamında belirtilir.*
-    * **Paylaşılıyor mu?** **Hayır** (üçüncü taraflarla paylaşılmaz).
-    * **Kullanım amacı:** Uygulama işlevselliği (konuma göre namaz vakti hesaplama).
+    * **Toplanıyor mu?** **Evet** (otomatik ilçe eşleştirme sırasında cihaz dışına Android `Geocoder` / Google Play Hizmetleri'ne geçici olarak iletilebilir).
+    * **Paylaşılıyor mu?** **Evet — Google (Android `Geocoder` / Google Play Hizmetleri)** ile yalnızca adres/ilçe çözümleme amacıyla.
+    * **Kullanım amacı:** Uygulama işlevselliği (konuma göre namaz vakti hesaplama ve ilçe tespiti).
+    * **Geçici işleme (Ephemeral):** **Evet** (geliştirici sunucusunda saklanmaz).
     * **İsteğe bağlı mı?** **Evet** (kullanıcı izin vermeden manuel il/ilçe seçerek kullanabilir).
   * **Diğer tüm kategoriler** (Kişisel bilgiler, Finans, Sağlık, Fotoğraf, Kişiler, Reklam Kimliği, Cihaz/Uygulama etkinliği vb.): **Hayır (Toplanmaz / Paylaşılmaz)**.
 * **Veriler şifreli olarak mı aktarılıyor?** **Evet** (HTTPS).
@@ -87,7 +88,14 @@ Aşağıdaki cevaplar uygulamanın gerçek çalışma şekliyle %100 uyumludur:
 
 * **Uygulama Adı:** Vezir Namaz Vakti
 * **Kısa Açıklama (max 80 karakter):**  
-  `Reklamsız, sıfır kütüphaneli, Diyanet & astronomik karşılaştırmalı namaz vakti.`
+  `Reklamsız, çevrimdışı namaz vakti, çalar saat alarmı ve Diyanet karşılaştırması.`
+* **Bağımsızlık Feragati (Açıklamaya Mutlaka Ekleyin):**  
+  `Vezir Namaz Vakti bağımsız bir uygulamadır. Diyanet İşleri Başkanlığı ile resmî bir bağlantısı yoktur. Vakitler bilgilendirme amaçlıdır.`
+* **IARC & Konsol Beyanları:**
+  * **İçerik Derecelendirmesi (IARC):** Şiddet/cinsellik/kumar/UGC/reklam/satın alma yok.
+  * **Hedef Kitle:** `13+` (çocuklara yönelik değil).
+  * **Reklamlar:** Hayır. **App Access:** Tüm işlevler giriş/hesap olmadan kullanılabilir (Evet).
+  * **Government / News Apps:** Hayır.
 * **Tam Açıklama Özeti:**
   * Matematiksel (MWL 18°/17°) ve Diyanet vakitlerini yan yana karşılaştırma
   * Çevrimdışı 81 il/ilçe seçimi ve 30 günlük Diyanet önbelleği + Aylık İmsakiye
@@ -105,5 +113,10 @@ Aşağıdaki cevaplar uygulamanın gerçek çalışma şekliyle %100 uyumludur:
 ## 5. Yayın Kanalları Sırası (Endüstri Standardı)
 
 1. **Internal Testing (Dahili Test):** `.aab` yüklenir, kendi cihazında Play Store indirmesi test edilir.
-2. **Closed Testing (Kapalı Test — Yeni Bireysel Hesaplar İçin):** Test kullanıcıları eklenip Google'ın zorunlu tuttuğu test süresi tamamlanır.
-3. **Production (Üretim):** Sürüm etiketi (`v1.0.0`) GitHub'da yayınlanır ve Play Console'da incelemeye gönderilir.
+2. **Closed Testing (Kapalı Test — Yeni Bireysel Hesaplar İçin):** 13 Kasım 2023 sonrası açılan bireysel hesaplarda Production öncesi **en az 12 test kullanıcısı** ile **14 kesintisiz gün** kapalı test zorunludur (Internal testing sayılmaz; organizasyon hesapları muaftır).
+3. **Production (Üretim):** `versionName "1.0.0"` ile sürüm etiketi (`v1.0.0`) GitHub'da yayınlanır ve Play Console'da incelemeye gönderilir.
+4. **Play Manifest Güvenlik Kontrolü:**
+   ```powershell
+   $m = Get-Content "app\build\intermediates\bundle_manifest\playRelease\processApplicationManifestPlayReleaseForBundle\AndroidManifest.xml" -Raw
+   if ($m -match "REQUEST_INSTALL_PACKAGES|REQUEST_IGNORE_BATTERY_OPTIMIZATIONS") { throw "Play manifestinde GitHub izni var!" }
+   ```

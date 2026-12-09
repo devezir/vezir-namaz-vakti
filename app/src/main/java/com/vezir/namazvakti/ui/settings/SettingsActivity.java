@@ -3,8 +3,10 @@ package com.vezir.namazvakti.ui.settings;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
@@ -428,6 +430,29 @@ public class SettingsActivity extends Activity {
             }
         });
         root.addView(saveBtn);
+
+        Button privacyBtn = new Button(this);
+        privacyBtn.setText("Gizlilik Politikası");
+        ThemeHelper.styleButton(privacyBtn, pal);
+        LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        pLp.setMargins(0, 16, 0, 0);
+        privacyBtn.setLayoutParams(pLp);
+        privacyBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent i = new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://github.com/devezir/vezir-namaz-vakti/blob/main/PRIVACY_POLICY.md"));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try {
+                    startActivity(i);
+                } catch (Exception ignored) {
+                }
+            }
+        });
+        root.addView(privacyBtn);
 
         if (UpdateChecker.isSelfUpdateEnabled()) {
             final Button updateBtn = new Button(this);

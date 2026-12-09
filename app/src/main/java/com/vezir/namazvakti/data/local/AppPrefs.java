@@ -19,6 +19,7 @@ public class AppPrefs {
     private static final String KEY_EXTRA_PREFIX = "extra_item_";
     private static final String KEY_EXTRA_INLINE_PREFIX = "extra_inline_";
     private static final String KEY_NOTIF_ASKED = "notif_perm_asked";
+    private static final String KEY_LOC_PROMPT_HANDLED = "loc_prompt_handled";
     private static final String KEY_LAST_LOC_CHECK_MS = "last_loc_check_ms";
     private static final String KEY_THEME_MODE = "theme_mode";
     private static final String KEY_WIDGET_THEME = "widget_theme";
@@ -120,6 +121,14 @@ public class AppPrefs {
 
     public void setNotificationPermissionAsked(boolean asked) {
         prefs.edit().putBoolean(KEY_NOTIF_ASKED, asked).commit();
+    }
+
+    public boolean wasLocationPromptHandled() {
+        return prefs.getBoolean(KEY_LOC_PROMPT_HANDLED, false);
+    }
+
+    public void setLocationPromptHandled(boolean handled) {
+        prefs.edit().putBoolean(KEY_LOC_PROMPT_HANDLED, handled).commit();
     }
 
     public long getLastLocationCheckMs() {

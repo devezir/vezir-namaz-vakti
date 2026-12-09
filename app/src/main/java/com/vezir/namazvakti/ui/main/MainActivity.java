@@ -65,6 +65,7 @@ public class MainActivity extends Activity {
     private ScrollView rootScroll;
     private ThemeHelper.Palette palette;
     private TextView headerText;
+    private LinearLayout locationPromptCard;
     private TextView countdownText;
     private TextView statusBannerText;
     private TextView alarmWarningText;
@@ -109,7 +110,6 @@ public class MainActivity extends Activity {
         extraCalculator = new ExtraTimesCalculator();
 
         buildLayout();
-        requestCoarseLocationIfNeeded();
     }
 
     @Override
@@ -152,6 +152,10 @@ public class MainActivity extends Activity {
         headerText.setTextColor(palette.textPrimary);
         headerText.setPadding(0, 0, 0, 10);
         root.addView(headerText);
+
+        locationPromptCard = buildLocationPromptCard();
+        root.addView(locationPromptCard);
+        updateLocationPromptVisibility();
 
         LinearLayout navRow = new LinearLayout(this);
         navRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -329,17 +333,79 @@ public class MainActivity extends Activity {
         setContentView(rootScroll);
     }
 
-    private void requestCoarseLocationIfNeeded() {
-        if (Build.VERSION.SDK_INT >= 23
-                && !locationProvider.hasCoarseLocationPermission()) {
-            requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_COARSE_LOC);
+    private LinearLayout buildLocationPromptCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundColor(palette.cardBg);
+        card.setPadding(24, 20, 24, 20);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        lp.setMargins(0, 0, 0, 14);
+        card.setLayoutParams(lp);
+
+        TextView msg = new TextView(this);
+        msg.setText("Konum İzni Bilgilendirmesi:\n"
+                + "Bulunduğunuz bölgeye göre vakit hesaplamak ve otomatik ilçe eşleştirmek (Android Geocoder) için "
+                + "yalnızca yaklaşık konum kullanılır. İzin vermezseniz Ayarlar'dan 81 il/ilçe seçerek kullanabilirsiniz.");
+        msg.setTextSize(13);
+        msg.setTextColor(palette.textPrimary);
+        msg.setPadding(0, 0, 0, 12);
+        card.addView(msg);
+
+        LinearLayout btns = new LinearLayout(this);
+        btns.setOrientation(LinearLayout.HORIZONTAL);
+
+        Button allowBtn = new Button(this);
+        allowBtn.setText("İzin Ver");
+        ThemeHelper.styleButton(allowBtn, palette);
+        allowBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        allowBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                prefs.setLocationPromptHandled(true);
+                updateLocationPromptVisibility();
+                if (Build.VERSION.SDK_INT >= 23 && !locationProvider.hasCoarseLocationPermission()) {
+                    requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_COARSE_LOC);
+                }
+            }
+        });
+        btns.addView(allowBtn);
+
+        Button manualBtn = new Button(this);
+        manualBtn.setText("Manuel Devam Et");
+        ThemeHelper.styleButton(manualBtn, palette);
+        manualBtn.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        manualBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                prefs.setLocationPromptHandled(true);
+                updateLocationPromptVisibility();
+            }
+        });
+        btns.addView(manualBtn);
+
+        card.addView(btns);
+        return card;
+    }
+
+    private void updateLocationPromptVisibility() {
+        if (locationPromptCard == null) {
+            return;
         }
+        boolean show = Build.VERSION.SDK_INT >= 23
+                && !locationProvider.hasCoarseLocationPermission()
+                && !prefs.wasLocationPromptHandled();
+        locationPromptCard.setVisibility(show ? View.VISIBLE : View.GONE);
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQ_COARSE_LOC) {
+            prefs.setLocationPromptHandled(true);
+            updateLocationPromptVisibility();
             refreshTimes();
         }
     }
