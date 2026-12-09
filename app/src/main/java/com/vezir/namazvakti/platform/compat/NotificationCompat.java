@@ -8,6 +8,9 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 import com.vezir.namazvakti.R;
@@ -20,7 +23,7 @@ public class NotificationCompat {
 
     public static final String CHANNEL_ID = "vezir_vakit_bildirim";
     public static final String CHANNEL_SILENT_ID = "vezir_vakit_sessiz";
-    public static final String CHANNEL_ALARM_ID = "vezir_vakit_alarm";
+    public static final String CHANNEL_ALARM_ID = "vezir_vakit_alarm_v2";
     private static final String CHANNEL_NAME = "Namaz Vakti Bildirimleri";
     private static final String CHANNEL_SILENT_NAME = "Sessiz Vakit Bildirimleri";
     private static final String CHANNEL_ALARM_NAME = "Namaz Vakti Alarmları";
@@ -52,13 +55,26 @@ public class NotificationCompat {
                 silent.setDescription("Sessiz namaz vakti hatırlatmaları");
                 nm.createNotificationChannel(silent);
             }
+            if (nm.getNotificationChannel("vezir_vakit_alarm") != null) {
+                nm.deleteNotificationChannel("vezir_vakit_alarm");
+            }
             if (nm.getNotificationChannel(CHANNEL_ALARM_ID) == null) {
                 NotificationChannel alarm = new NotificationChannel(
                         CHANNEL_ALARM_ID,
                         CHANNEL_ALARM_NAME,
                         NotificationManager.IMPORTANCE_HIGH
                 );
-                alarm.setSound(null, null);
+                Uri alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+                if (alarmSound == null) {
+                    alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+                }
+                if (alarmSound != null) {
+                    AudioAttributes attrs = new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ALARM)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build();
+                    alarm.setSound(alarmSound, attrs);
+                }
                 alarm.setDescription("Tam ekran çalar saat alarmı");
                 nm.createNotificationChannel(alarm);
             }
@@ -95,6 +111,17 @@ public class NotificationCompat {
         return false;
     }
 
+    public static boolean canUseFullScreenIntent(Context context) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            NotificationManager nm = (NotificationManager)
+                    context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                return nm.canUseFullScreenIntent();
+            }
+        }
+        return true;
+    }
+
     public static void openNotificationSettings(Context context) {
         Intent intent = new Intent();
         if (Build.VERSION.SDK_INT >= 26) {
@@ -106,6 +133,20 @@ public class NotificationCompat {
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         context.startActivity(intent);
+    }
+
+    public static void openFullScreenIntentSettings(Context context) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                Intent intent = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT);
+                intent.setData(android.net.Uri.parse("package:" + context.getPackageName()));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(intent);
+                return;
+            } catch (Exception ignored) {
+            }
+        }
+        openNotificationSettings(context);
     }
 
     public static void showPrayerNotification(Context context, String title, String message, int id) {
@@ -120,12 +161,17 @@ public class NotificationCompat {
         }
         ensureChannel(context);
 
-        Intent openApp = new Intent(context, MainActivity.class);
-        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
-        if (Build.VERSION.SDK_INT >= 23) {
-            piFlags |= PendingIntent.FLAG_IMMUTABLE;
+        PendingIntent contentIntent;
+        if (fullScreenIntent != null) {
+            contentIntent = fullScreenIntent;
+        } else {
+            Intent openApp = new Intent(context, MainActivity.class);
+            int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= 23) {
+                piFlags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            contentIntent = PendingIntent.getActivity(context, 0, openApp, piFlags);
         }
-        PendingIntent contentIntent = PendingIntent.getActivity(context, 0, openApp, piFlags);
 
         String chId = fullScreenIntent != null
                 ? CHANNEL_ALARM_ID

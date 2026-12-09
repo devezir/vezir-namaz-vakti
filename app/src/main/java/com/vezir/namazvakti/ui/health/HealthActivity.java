@@ -138,6 +138,23 @@ public class HealthActivity extends Activity {
                 }
         );
 
+        if (Build.VERSION.SDK_INT >= 34) {
+            boolean fullScreenAllowed = NotificationCompat.canUseFullScreenIntent(this);
+            addCard(
+                    "Tam Ekran Alarm İzni (Android 14+)",
+                    fullScreenAllowed,
+                    "Çalar saat türünde kurulan alarmların kilit ekranında otomatik tam ekran açılabilmesi için gereklidir. "
+                            + "Kapalıysa alarm yine çalar; bildirime dokunarak kapatma ekranını açabilirsiniz.",
+                    fullScreenAllowed ? null : "Tam Ekran İznini Aç",
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            NotificationCompat.openFullScreenIntentSettings(HealthActivity.this);
+                        }
+                    }
+            );
+        }
+
         if (!prefs.isAutoLocation()) {
             addCard(
                     "4. Konum Modu: Manuel (İzin gerekmiyor)",

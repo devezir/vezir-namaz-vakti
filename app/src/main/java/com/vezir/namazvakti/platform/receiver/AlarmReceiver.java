@@ -61,7 +61,20 @@ public class AlarmReceiver extends BroadcastReceiver {
         }
 
         if (!isSnooze) {
-            BootCompletedReceiver.scheduleNextPrayerAlarm(context);
+            final Context appCtx = context.getApplicationContext();
+            final PendingResult pendingResult = goAsync();
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        BootCompletedReceiver.scheduleNextPrayerAlarm(appCtx);
+                    } catch (Exception e) {
+                        android.util.Log.e("AlarmReceiver", "scheduleNextPrayerAlarm failed", e);
+                    } finally {
+                        pendingResult.finish();
+                    }
+                }
+            }).start();
         }
     }
 
@@ -84,6 +97,7 @@ public class AlarmReceiver extends BroadcastReceiver {
             Intent ringIntent = new Intent(context, AlarmRingActivity.class);
             ringIntent.putExtra(AlarmRingActivity.EXTRA_TITLE, name);
             ringIntent.putExtra(AlarmRingActivity.EXTRA_MESSAGE, msg);
+            ringIntent.putExtra(AlarmRingActivity.EXTRA_NOTIFICATION_ID, id);
             ringIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
 
             int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
@@ -92,9 +106,11 @@ public class AlarmReceiver extends BroadcastReceiver {
             }
             PendingIntent fullScreenPi = PendingIntent.getActivity(context, id, ringIntent, piFlags);
             NotificationCompat.showPrayerNotification(context, name, msg, id, false, fullScreenPi);
-            try {
-                context.startActivity(ringIntent);
-            } catch (Exception ignored) {
+            if (NotificationCompat.canUseFullScreenIntent(context)) {
+                try {
+                    context.startActivity(ringIntent);
+                } catch (Exception ignored) {
+                }
             }
         } else {
             boolean silent = (alertType == NotificationRule.AlertType.SILENT_NOTIFICATION);

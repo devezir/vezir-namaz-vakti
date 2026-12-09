@@ -10,8 +10,8 @@ android {
         applicationId "com.vezir.namazvakti"
         minSdk 21
         targetSdk 36
-        versionCode 17
-        versionName "1.0.0-beta.1"
+        versionCode 18
+        versionName "1.0.0"
     }
 
     buildFeatures {
@@ -30,8 +30,29 @@ android {
         }
     }
 
+    signingConfigs {
+        release {
+            def ksPropsFile = rootProject.file("keystore.properties")
+            if (ksPropsFile.exists()) {
+                def ksProps = new Properties()
+                ksPropsFile.withReader('UTF-8') { ksProps.load(it) }
+                def sf = ksProps.getProperty("storeFile")
+                if (sf != null && !sf.trim().isEmpty()) {
+                    storeFile file(sf)
+                    storePassword ksProps.getProperty("storePassword") ?: ksProps.getProperty("ksPass")
+                    keyAlias ksProps.getProperty("keyAlias") ?: ksProps.getProperty("ksAlias")
+                    keyPassword ksProps.getProperty("keyPassword") ?: ksProps.getProperty("ksKeyPass")
+                }
+            }
+        }
+    }
+
     buildTypes {
         release {
+            def ksPropsFile = rootProject.file("keystore.properties")
+            if (ksPropsFile.exists()) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

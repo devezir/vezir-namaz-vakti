@@ -40,7 +40,20 @@ public class BootCompletedReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        scheduleNextPrayerAlarm(context);
+        final Context appCtx = context.getApplicationContext();
+        final PendingResult pendingResult = goAsync();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    scheduleNextPrayerAlarm(appCtx);
+                } catch (Exception e) {
+                    android.util.Log.e("BootCompletedReceiver", "scheduleNextPrayerAlarm failed", e);
+                } finally {
+                    pendingResult.finish();
+                }
+            }
+        }).start();
     }
 
     public static void scheduleNextPrayerAlarm(Context context) {

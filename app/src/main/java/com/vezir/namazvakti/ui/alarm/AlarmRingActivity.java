@@ -34,9 +34,12 @@ public class AlarmRingActivity extends Activity {
 
     public static final String EXTRA_TITLE = "alarm_title";
     public static final String EXTRA_MESSAGE = "alarm_message";
+    public static final String EXTRA_NOTIFICATION_ID = "notification_id";
 
     private MediaPlayer mediaPlayer;
     private Vibrator vibrator;
+    private TextView titleView;
+    private TextView msgView;
 
     @SuppressWarnings("deprecation")
     @Override
@@ -46,6 +49,7 @@ public class AlarmRingActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true);
             setTurnScreenOn(true);
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         } else {
             getWindow().addFlags(
                     WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
@@ -72,7 +76,7 @@ public class AlarmRingActivity extends Activity {
         appLabel.setGravity(Gravity.CENTER);
         root.addView(appLabel);
 
-        TextView titleView = new TextView(this);
+        titleView = new TextView(this);
         titleView.setText(title != null && !title.isEmpty() ? title : "Namaz Vakti Alarmı");
         titleView.setTextColor(Color.WHITE);
         titleView.setTextSize(26);
@@ -81,7 +85,7 @@ public class AlarmRingActivity extends Activity {
         titleView.setPadding(0, 24, 0, 12);
         root.addView(titleView);
 
-        TextView msgView = new TextView(this);
+        msgView = new TextView(this);
         msgView.setText(message != null ? message : "");
         msgView.setTextColor(Color.parseColor("#E2E8F0"));
         msgView.setTextSize(17);
@@ -103,6 +107,7 @@ public class AlarmRingActivity extends Activity {
         dismissBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                cancelNotification();
                 stopAlarmMedia();
                 finish();
             }
@@ -120,7 +125,10 @@ public class AlarmRingActivity extends Activity {
         snoozeBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                scheduleSnooze(title, message);
+                String currentTitle = getIntent().getStringExtra(EXTRA_TITLE);
+                String currentMessage = getIntent().getStringExtra(EXTRA_MESSAGE);
+                cancelNotification();
+                scheduleSnooze(currentTitle, currentMessage);
                 stopAlarmMedia();
                 Toast.makeText(AlarmRingActivity.this, "5 dakika ertelendi.", Toast.LENGTH_SHORT).show();
                 finish();
@@ -130,6 +138,32 @@ public class AlarmRingActivity extends Activity {
 
         setContentView(root);
         startAlarmMedia();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        cancelNotification();
+        setIntent(intent);
+        String newTitle = intent.getStringExtra(EXTRA_TITLE);
+        String newMessage = intent.getStringExtra(EXTRA_MESSAGE);
+        if (titleView != null) {
+            titleView.setText(newTitle != null && !newTitle.isEmpty() ? newTitle : "Namaz Vakti Alarmı");
+        }
+        if (msgView != null) {
+            msgView.setText(newMessage != null ? newMessage : "");
+        }
+    }
+
+    private void cancelNotification() {
+        int id = getIntent().getIntExtra(EXTRA_NOTIFICATION_ID, -1);
+        if (id != -1) {
+            android.app.NotificationManager nm = (android.app.NotificationManager)
+                    getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                nm.cancel(id);
+            }
+        }
     }
 
     private void startAlarmMedia() {
@@ -204,11 +238,14 @@ public class AlarmRingActivity extends Activity {
             flags |= PendingIntent.FLAG_IMMUTABLE;
         }
         PendingIntent pi = PendingIntent.getBroadcast(this, 9999, intent, flags);
-        AlarmCompat.scheduleExact(this, System.currentTimeMillis() + 5 * 60 * 1000L, pi);
+        AlarmCompat.scheduleAlarmClock(this, System.currentTimeMillis() + 5 * 60 * 1000L, pi);
     }
 
     @Override
     protected void onDestroy() {
+        if (isFinishing()) {
+            cancelNotification();
+        }
         stopAlarmMedia();
         super.onDestroy();
     }

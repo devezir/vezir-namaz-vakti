@@ -12,7 +12,6 @@ import android.os.Looper;
 import com.vezir.namazvakti.domain.model.LocationCoord;
 import com.vezir.namazvakti.domain.repository.LocationProvider;
 import java.util.TimeZone;
-import java.util.function.Consumer;
 
 /**
  * Yalnizca kaba konum (ACCESS_COARSE_LOCATION) kullanan konum saglayici.
@@ -86,12 +85,7 @@ public class CoarseLocationProvider implements LocationProvider {
                     ? LocationManager.NETWORK_PROVIDER
                     : LocationManager.PASSIVE_PROVIDER;
             if (Build.VERSION.SDK_INT >= 30) {
-                lm.getCurrentLocation(provider, null, context.getMainExecutor(), new Consumer<Location>() {
-                    @Override
-                    public void accept(Location loc) {
-                        callback.onLocationResult(toCoord(loc));
-                    }
-                });
+                Api30Impl.requestCurrentLocation(lm, provider, context, this, callback);
             } else {
                 lm.requestSingleUpdate(provider, new LocationListener() {
                     @Override
@@ -114,5 +108,27 @@ public class CoarseLocationProvider implements LocationProvider {
         }
         double tzHours = TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 3600000.0;
         return new LocationCoord(loc.getLatitude(), loc.getLongitude(), tzHours, "", "");
+    }
+
+    /**
+     * API 30+ getCurrentLocation cagrisini java.util.function.Consumer'dan izole eder
+     * (API 21-23 sinif dogrulama hatasini onlemek icin).
+     */
+    private static final class Api30Impl {
+        static void requestCurrentLocation(
+                LocationManager lm,
+                String provider,
+                Context context,
+                final CoarseLocationProvider owner,
+                final SingleLocationCallback callback) {
+            if (Build.VERSION.SDK_INT >= 30) {
+                lm.getCurrentLocation(provider, null, context.getMainExecutor(), new java.util.function.Consumer<Location>() {
+                    @Override
+                    public void accept(Location loc) {
+                        callback.onLocationResult(owner.toCoord(loc));
+                    }
+                });
+            }
+        }
     }
 }

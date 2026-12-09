@@ -43,7 +43,7 @@ Bu doküman, **Vezir Namaz Vakti** (`play` flavour) uygulamasının Google Play 
 
 ## 2. Play Console — Data Safety (Veri Güvenliği) Formu
 
-Aşağıdaki cevaplar uygulamanın gerçek çalışma şekliyle %100 uyumludur:
+Aşağıdaki Data Safety beyanları uygulamanın gerçek çalışma şekli ve [PRIVACY_POLICY.md](PRIVACY_POLICY.md) ile birebir uyumlu olacak şekilde hazırlanmıştır:
 
 * **Uygulamanız gerekli kullanıcı verilerinden herhangi birini topluyor veya paylaşıyor mu?**
   * **Yaklaşık Konum (Approximate Location):**
@@ -87,8 +87,9 @@ Aşağıdaki cevaplar uygulamanın gerçek çalışma şekliyle %100 uyumludur:
 ## 4. Mağaza Sayfası (Store Listing) Kontrol Listesi
 
 * **Uygulama Adı:** Vezir Namaz Vakti
+* **İletişim E-postası (Play Console):** `devezir88@gmail.com`
 * **Kısa Açıklama (max 80 karakter):**  
-  `Reklamsız, çevrimdışı namaz vakti, çalar saat alarmı ve Diyanet karşılaştırması.`
+  `Reklamsız; Diyanet ve astronomik vakitleri yan yana karşılaştırın.`
 * **Bağımsızlık Feragati (Açıklamaya Mutlaka Ekleyin):**  
   `Vezir Namaz Vakti bağımsız bir uygulamadır. Diyanet İşleri Başkanlığı ile resmî bir bağlantısı yoktur. Vakitler bilgilendirme amaçlıdır.`
 * **IARC & Konsol Beyanları:**
@@ -117,6 +118,6 @@ Aşağıdaki cevaplar uygulamanın gerçek çalışma şekliyle %100 uyumludur:
 3. **Production (Üretim):** `versionName "1.0.0"` ile sürüm etiketi (`v1.0.0`) GitHub'da yayınlanır ve Play Console'da incelemeye gönderilir.
 4. **Play Manifest Güvenlik Kontrolü:**
    ```powershell
-   $m = Get-Content "app\build\intermediates\bundle_manifest\playRelease\processApplicationManifestPlayReleaseForBundle\AndroidManifest.xml" -Raw
+   $m = Get-Content "app\build\intermediates\packaged_manifests\playRelease\processPlayReleaseManifestForPackage\AndroidManifest.xml" -Raw
    if ($m -match "REQUEST_INSTALL_PACKAGES|REQUEST_IGNORE_BATTERY_OPTIMIZATIONS") { throw "Play manifestinde GitHub izni var!" }
    ```

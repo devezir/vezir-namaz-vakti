@@ -83,6 +83,7 @@ public class MainActivity extends Activity {
     private int dayOffset = 0;
     private boolean autoLocationResolvedThisSession = false;
     private boolean autoDiyanetRefreshedThisSession = false;
+    private boolean pendingManualLocationRefresh = false;
 
     private final Runnable countdownTick = new Runnable() {
         @Override
@@ -125,7 +126,13 @@ public class MainActivity extends Activity {
         }
         refreshTimes();
         autoRefreshDiyanetIfLow();
-        BootCompletedReceiver.scheduleNextPrayerAlarm(this);
+        final android.content.Context appCtx = getApplicationContext();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                BootCompletedReceiver.scheduleNextPrayerAlarm(appCtx);
+            }
+        }).start();
         countdownHandler.removeCallbacks(countdownTick);
         countdownHandler.post(countdownTick);
     }
@@ -367,6 +374,7 @@ public class MainActivity extends Activity {
                 prefs.setLocationPromptHandled(true);
                 updateLocationPromptVisibility();
                 if (Build.VERSION.SDK_INT >= 23 && !locationProvider.hasCoarseLocationPermission()) {
+                    pendingManualLocationRefresh = true;
                     requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_COARSE_LOC);
                 }
             }
@@ -406,6 +414,16 @@ public class MainActivity extends Activity {
         if (requestCode == REQ_COARSE_LOC) {
             prefs.setLocationPromptHandled(true);
             updateLocationPromptVisibility();
+            boolean granted = grantResults != null
+                    && grantResults.length > 0
+                    && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            if (pendingManualLocationRefresh) {
+                pendingManualLocationRefresh = false;
+                if (granted) {
+                    refreshLocationManually();
+                    return;
+                }
+            }
             refreshTimes();
         }
     }
@@ -1069,9 +1087,11 @@ public class MainActivity extends Activity {
 
     private void refreshLocationManually() {
         if (Build.VERSION.SDK_INT >= 23 && !locationProvider.hasCoarseLocationPermission()) {
+            pendingManualLocationRefresh = true;
             requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_COARSE_LOC);
             return;
         }
+        pendingManualLocationRefresh = false;
         Toast.makeText(this, "Konum ve vakitler yenileniyor...", Toast.LENGTH_SHORT).show();
         locationProvider.requestSingleCoarseUpdate(new CoarseLocationProvider.SingleLocationCallback() {
             @Override
